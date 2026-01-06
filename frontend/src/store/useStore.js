@@ -1,0 +1,190 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+
+export const useStore = create(
+  persist(
+    (set, get) => ({
+      // Theme
+      theme: 'light',
+      setTheme: (theme) => set({ theme }),
+      toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
+
+      // Route parameters
+      startAddress: '',
+      startCoordinates: null, // { lat, lng }
+      departureDate: new Date(),
+      distance: 40, // km
+      elevation: 100, // m
+
+      // Route options
+      avoidTraffic: false,
+      preferScenic: false,
+      avoidNarrow: false,
+      includePOI: false,
+
+      // Current route
+      currentRoute: null, // { coordinates, distance, elevation, estimatedTime, windInfo }
+      isGenerating: false,
+      routeError: null,
+
+      // Saved routes
+      savedRoutes: [],
+
+      // Weather/Wind info
+      windInfo: null, // { speed, direction, explanation }
+
+      // Map state
+      mapType: 'street', // 'street' or 'satellite'
+      showElevationProfile: true,
+
+      // Actions - Route Parameters
+      setStartAddress: (address) => set({ startAddress: address }),
+      setStartCoordinates: (coords) => set({ startCoordinates: coords }),
+      setDepartureDate: (date) => set({ departureDate: date }),
+      setDistance: (distance) => set({ distance }),
+      setElevation: (elevation) => set({ elevation }),
+
+      // Actions - Route Options
+      setAvoidTraffic: (value) => set({ avoidTraffic: value }),
+      setPreferScenic: (value) => set({ preferScenic: value }),
+      setAvoidNarrow: (value) => set({ avoidNarrow: value }),
+      setIncludePOI: (value) => set({ includePOI: value }),
+
+      // Actions - Route Generation
+      setCurrentRoute: (route) => set({ currentRoute: route }),
+      setIsGenerating: (value) => set({ isGenerating: value }),
+      setRouteError: (error) => set({ routeError: error }),
+      clearRoute: () => set({ currentRoute: null, routeError: null, windInfo: null }),
+
+      // Actions - Wind Info
+      setWindInfo: (info) => set({ windInfo: info }),
+
+      // Actions - Map
+      setMapType: (type) => set({ mapType: type }),
+      toggleElevationProfile: () => set((state) => ({ showElevationProfile: !state.showElevationProfile })),
+
+      // Actions - Saved Routes
+      saveRoute: (route) => set((state) => ({
+        savedRoutes: [...state.savedRoutes, { ...route, id: Date.now(), createdAt: new Date().toISOString() }]
+      })),
+      updateRoute: (id, updates) => set((state) => ({
+        savedRoutes: state.savedRoutes.map(route =>
+          route.id === id ? { ...route, ...updates, updatedAt: new Date().toISOString() } : route
+        )
+      })),
+      deleteRoute: (id) => set((state) => ({
+        savedRoutes: state.savedRoutes.filter(route => route.id !== id)
+      })),
+      loadRoute: (id) => {
+        const route = get().savedRoutes.find(r => r.id === id)
+        if (route) {
+          set({ currentRoute: route })
+        }
+      },
+
+      // Actions - Preferences
+      loadPreferences: async () => {
+        try {
+          const response = await fetch('/api/preferences')
+          if (response.ok) {
+            const prefs = await response.json()
+            set({
+              theme: prefs.theme || 'light',
+              distance: prefs.default_distance || 40,
+              elevation: prefs.default_elevation || 100,
+              avoidTraffic: prefs.avoid_traffic || false,
+              preferScenic: prefs.prefer_scenic || false,
+              avoidNarrow: prefs.avoid_narrow || false,
+              includePOI: prefs.include_poi || false
+            })
+          }
+        } catch (error) {
+          console.log('Could not load preferences from server, using local storage')
+        }
+      },
+      savePreferences: async () => {
+        const state = get()
+        const prefs = {
+          theme: state.theme,
+          default_distance: state.distance,
+          default_elevation: state.elevation,
+          avoid_traffic: state.avoidTraffic,
+          prefer_scenic: state.preferScenic,
+          avoid_narrow: state.avoidNarrow,
+          include_poi: state.includePOI
+        }
+        try {
+          await fetch('/api/preferences', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(prefs)
+          })
+        } catch (error) {
+          console.log('Could not save preferences to server')
+        }
+      },
+
+      // Generate Route Action
+      generateRoute: async () => {
+        const state = get()
+
+        if (!state.startCoordinates) {
+          set({ routeError: 'Per favore, inserisci un indirizzo di partenza valido' })
+          return
+        }
+
+        set({ isGenerating: true, routeError: null })
+
+        try {
+          const response = await fetch('/api/routes/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              startLat: state.startCoordinates.lat,
+              startLng: state.startCoordinates.lng,
+              distance: state.distance,
+              elevation: state.elevation,
+              departureDate: state.departureDate.toISOString(),
+              options: {
+                avoidTraffic: state.avoidTraffic,
+                preferScenic: state.preferScenic,
+                avoidNarrow: state.avoidNarrow,
+                includePOI: state.includePOI
+              }
+            })
+          })
+
+          if (!response.ok) {
+            const errorData = await response.json()
+            throw new Error(errorData.message || 'Errore nella generazione del percorso')
+          }
+
+          const routeData = await response.json()
+          set({
+            currentRoute: routeData.route,
+            windInfo: routeData.windInfo,
+            isGenerating: false
+          })
+        } catch (error) {
+          set({
+            routeError: error.message || 'Errore nella generazione del percorso',
+            isGenerating: false
+          })
+        }
+      }
+    }),
+    {
+      name: 'bike-manager-storage',
+      partialize: (state) => ({
+        theme: state.theme,
+        savedRoutes: state.savedRoutes,
+        distance: state.distance,
+        elevation: state.elevation,
+        avoidTraffic: state.avoidTraffic,
+        preferScenic: state.preferScenic,
+        avoidNarrow: state.avoidNarrow,
+        includePOI: state.includePOI
+      })
+    }
+  )
+)

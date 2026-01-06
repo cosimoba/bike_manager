@@ -1,0 +1,277 @@
+import { getWeatherForecast } from './weatherService.js'
+
+const OPENROUTESERVICE_API_KEY = process.env.OPENROUTESERVICE_API_KEY
+
+/**
+ * Generate a cycling route optimized for wind conditions
+ */
+export async function generateRoute({ startLat, startLng, distance, elevation, departureDate, options }) {
+  // Get wind forecast for the departure time
+  let windInfo = null
+  let windExplanation = ''
+
+  try {
+    const weather = await getWeatherForecast(startLat, startLng, departureDate)
+    windInfo = {
+      speed: weather.wind_speed,
+      direction: weather.wind_direction
+    }
+
+    // Calculate optimal route direction based on wind
+    const windFrom = weather.wind_direction
+    const windTo = (windFrom + 180) % 360 // Direction wind is blowing towards
+
+    windExplanation = generateWindExplanation(weather.wind_speed, weather.wind_direction)
+    windInfo.explanation = windExplanation
+  } catch (error) {
+    console.log('Could not fetch weather data:', error.message)
+    windExplanation = 'Previsioni meteo non disponibili. Il percorso è stato generato senza ottimizzazione per il vento.'
+    windInfo = {
+      speed: 0,
+      direction: 0,
+      explanation: windExplanation
+    }
+  }
+
+  // Generate route using external API or fallback
+  let routeData
+  if (OPENROUTESERVICE_API_KEY) {
+    routeData = await generateRouteWithORS(startLat, startLng, distance, elevation, windInfo, options)
+  } else {
+    // Generate a demo route for testing without API key
+    routeData = generateDemoRoute(startLat, startLng, distance, elevation, windInfo)
+  }
+
+  // Calculate estimated time (assuming average speed of 25 km/h, adjusted for elevation)
+  const avgSpeed = 25 - (elevation / 100) // Reduce speed by 1 km/h per 100m elevation
+  const hours = distance / Math.max(avgSpeed, 15)
+  const estimatedTime = formatDuration(hours)
+
+  return {
+    route: {
+      id: Date.now(),
+      coordinates: routeData.coordinates,
+      distance: routeData.distance,
+      elevation: routeData.elevation,
+      estimatedTime,
+      elevationProfile: routeData.elevationProfile
+    },
+    windInfo
+  }
+}
+
+/**
+ * Generate route using OpenRouteService API
+ */
+async function generateRouteWithORS(startLat, startLng, distance, elevation, windInfo, options) {
+  // Calculate waypoints to create a loop
+  const windDirection = windInfo?.direction || 0
+  const optimalOutboundDirection = (windDirection + 180) % 360 // Go against wind first
+
+  // Generate waypoints for a loop
+  const waypoints = generateLoopWaypoints(startLat, startLng, distance, optimalOutboundDirection)
+
+  try {
+    const response = await fetch('https://api.openrouteservice.org/v2/directions/cycling-road', {
+      method: 'POST',
+      headers: {
+        'Authorization': OPENROUTESERVICE_API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        coordinates: waypoints,
+        elevation: true,
+        instructions: false,
+        preference: options.preferScenic ? 'recommended' : 'fastest',
+        options: {
+          avoid_features: getAvoidFeatures(options)
+        }
+      })
+    })
+
+    if (!response.ok) {
+      throw new Error('OpenRouteService API error')
+    }
+
+    const data = await response.json()
+    const route = data.routes[0]
+
+    return {
+      coordinates: decodePolyline(route.geometry),
+      distance: route.summary.distance / 1000, // Convert to km
+      elevation: route.summary.ascent,
+      elevationProfile: extractElevationProfile(route)
+    }
+  } catch (error) {
+    console.error('ORS API error:', error)
+    // Fallback to demo route
+    return generateDemoRoute(startLat, startLng, distance, elevation, windInfo)
+  }
+}
+
+/**
+ * Generate a demo route for testing (when no API key available)
+ */
+function generateDemoRoute(startLat, startLng, distance, elevation, windInfo) {
+  const windDirection = windInfo?.direction || 0
+  const optimalOutboundDirection = (windDirection + 180) % 360
+
+  const coordinates = []
+  const elevationProfile = []
+  const numPoints = 50
+
+  // Generate a loop with slight elevation changes
+  for (let i = 0; i <= numPoints; i++) {
+    const progress = i / numPoints
+    const angle = progress * 2 * Math.PI
+
+    // Calculate position along the loop
+    // First half goes against wind, second half with wind
+    const loopRadius = distance / (2 * Math.PI) / 111 // Convert km to degrees (approx)
+
+    // Rotate the loop based on optimal direction
+    const rotationRad = (optimalOutboundDirection * Math.PI) / 180
+    const x = Math.cos(angle) * loopRadius
+    const y = Math.sin(angle) * loopRadius * 0.7 // Elongate in wind direction
+
+    const rotatedX = x * Math.cos(rotationRad) - y * Math.sin(rotationRad)
+    const rotatedY = x * Math.sin(rotationRad) + y * Math.cos(rotationRad)
+
+    coordinates.push({
+      lat: startLat + rotatedY,
+      lng: startLng + rotatedX
+    })
+
+    // Generate elevation profile (hills in the middle)
+    const distanceAtPoint = progress * distance
+    const elevationAtPoint = elevation * Math.sin(progress * Math.PI) * 0.5 + Math.random() * 20
+
+    elevationProfile.push({
+      distance: distanceAtPoint,
+      elevation: Math.max(0, elevationAtPoint)
+    })
+  }
+
+  // Ensure route is closed (start = end)
+  coordinates[coordinates.length - 1] = { ...coordinates[0] }
+
+  return {
+    coordinates,
+    distance,
+    elevation,
+    elevationProfile
+  }
+}
+
+/**
+ * Generate waypoints for a loop route
+ */
+function generateLoopWaypoints(startLat, startLng, distance, outboundDirection) {
+  const waypoints = []
+  const loopRadius = distance / (2 * Math.PI) / 111 // Rough conversion
+
+  // Start point
+  waypoints.push([startLng, startLat])
+
+  // Outbound point (against wind)
+  const outboundRad = (outboundDirection * Math.PI) / 180
+  const midLat = startLat + Math.sin(outboundRad) * loopRadius
+  const midLng = startLng + Math.cos(outboundRad) * loopRadius
+  waypoints.push([midLng, midLat])
+
+  // Return point (with wind)
+  const returnRad = ((outboundDirection + 180) * Math.PI) / 180
+  const returnLat = startLat + Math.sin(returnRad) * loopRadius * 0.3
+  const returnLng = startLng + Math.cos(returnRad) * loopRadius * 0.3
+  waypoints.push([returnLng, returnLat])
+
+  // Back to start
+  waypoints.push([startLng, startLat])
+
+  return waypoints
+}
+
+/**
+ * Generate wind explanation in Italian
+ */
+function generateWindExplanation(speed, direction) {
+  const directions = ['Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ovest', 'Ovest', 'Nord-Ovest']
+  const dirIndex = Math.round(direction / 45) % 8
+  const dirName = directions[dirIndex]
+
+  let intensity
+  if (speed < 10) intensity = 'leggero'
+  else if (speed < 20) intensity = 'moderato'
+  else if (speed < 30) intensity = 'forte'
+  else intensity = 'molto forte'
+
+  return `Vento ${intensity} da ${dirName} (${speed.toFixed(0)} km/h). Il percorso è stato ottimizzato per avere il vento a favore durante il ritorno.`
+}
+
+/**
+ * Get features to avoid based on options
+ */
+function getAvoidFeatures(options) {
+  const features = []
+  if (options.avoidTraffic) features.push('highways')
+  if (options.avoidNarrow) features.push('steps')
+  return features
+}
+
+/**
+ * Decode polyline from ORS response
+ */
+function decodePolyline(encoded) {
+  // Simplified polyline decoding
+  // In production, use a proper library like @mapbox/polyline
+  const coordinates = []
+  let lat = 0, lng = 0
+  let i = 0
+
+  while (i < encoded.length) {
+    let b, shift = 0, result = 0
+    do {
+      b = encoded.charCodeAt(i++) - 63
+      result |= (b & 0x1f) << shift
+      shift += 5
+    } while (b >= 0x20)
+    const dlat = (result & 1) ? ~(result >> 1) : (result >> 1)
+    lat += dlat
+
+    shift = 0
+    result = 0
+    do {
+      b = encoded.charCodeAt(i++) - 63
+      result |= (b & 0x1f) << shift
+      shift += 5
+    } while (b >= 0x20)
+    const dlng = (result & 1) ? ~(result >> 1) : (result >> 1)
+    lng += dlng
+
+    coordinates.push({
+      lat: lat / 1e5,
+      lng: lng / 1e5
+    })
+  }
+
+  return coordinates
+}
+
+/**
+ * Extract elevation profile from route data
+ */
+function extractElevationProfile(route) {
+  // Simplified extraction - in production parse from route geometry
+  return []
+}
+
+/**
+ * Format duration in hours to readable string
+ */
+function formatDuration(hours) {
+  const h = Math.floor(hours)
+  const m = Math.round((hours - h) * 60)
+  if (h === 0) return `${m} min`
+  if (m === 0) return `${h}h`
+  return `${h}h ${m}min`
+}

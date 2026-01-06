@@ -1,0 +1,358 @@
+<project_specification>
+  <project_name>Bike Manager</project_name>
+
+  <overview>
+    Applicazione per generare percorsi ciclistici intelligenti per bici da corsa.
+    L'app permette di specificare chilometri e dislivello desiderati, e genera percorsi ad anello
+    ottimizzati per avere il vento a favore durante il ritorno. Utilizza solo strade asfaltate
+    e si basa sulle previsioni meteo reali per la data/ora di partenza selezionata.
+    Zona principale di utilizzo: Francavilla Fontana (BR), Puglia.
+  </overview>
+
+  <technology_stack>
+    <frontend>
+      <framework>React</framework>
+      <styling>CSS Modules o Tailwind CSS</styling>
+      <mapping>Leaflet o Mapbox GL JS</mapping>
+      <state_management>React Context o Zustand</state_management>
+    </frontend>
+    <backend>
+      <runtime>Node.js</runtime>
+      <framework>Express.js</framework>
+      <database>SQLite</database>
+    </backend>
+    <external_apis>
+      <routing>OpenRouteService API o GraphHopper (per routing stradale)</routing>
+      <weather>OpenWeatherMap API o Open-Meteo (per previsioni vento)</weather>
+      <geocoding>Nominatim/OpenStreetMap (per geocoding indirizzi)</geocoding>
+    </external_apis>
+    <communication>
+      <api>REST API</api>
+    </communication>
+  </technology_stack>
+
+  <prerequisites>
+    <environment_setup>
+      - Node.js 18+ installato
+      - npm o yarn
+      - API keys per servizi esterni (meteo, routing)
+    </environment_setup>
+  </prerequisites>
+
+  <feature_count>52</feature_count>
+
+  <security_and_access_control>
+    <user_roles>
+      <role name="anonymous_user">
+        <permissions>
+          - Può generare percorsi
+          - Può salvare percorsi (localStorage)
+          - Può esportare GPX
+          - Può modificare percorsi sulla mappa
+          - Può cambiare tema e preferenze
+        </permissions>
+      </role>
+    </user_roles>
+    <authentication>
+      <method>Nessuna autenticazione richiesta</method>
+      <session_timeout>none</session_timeout>
+    </authentication>
+  </security_and_access_control>
+
+  <core_features>
+    <generazione_percorso>
+      - Inserimento indirizzo di partenza con geocoding
+      - Selezione data e ora di partenza
+      - Slider per chilometri desiderati (20-150 km)
+      - Slider per dislivello desiderato (0-1000 m)
+      - Opzione: evita strade trafficate
+      - Opzione: preferisci strade panoramiche
+      - Opzione: evita strade strette
+      - Opzione: includi punti di interesse (bar, fontanelle)
+      - Pulsante genera percorso
+      - Generazione percorso ad anello (partenza = arrivo)
+      - Utilizzo solo strade asfaltate
+    </generazione_percorso>
+
+    <ottimizzazione_vento>
+      - Recupero previsioni meteo reali per data/ora selezionata
+      - Calcolo direzione e velocità del vento
+      - Ottimizzazione percorso: ritorno con vento a favore
+      - Visualizzazione indicatore vento sulla mappa (freccia con direzione e intensità)
+      - Spiegazione del perché viene proposto quel percorso
+    </ottimizzazione_vento>
+
+    <mappa_interattiva>
+      - Visualizzazione mappa a destra dello schermo
+      - Anteprima zona quando si inserisce indirizzo
+      - Visualizzazione percorso generato con tracciato colorato
+      - Profilo altimetrico del percorso
+      - Modifica percorso trascinando punti (waypoints)
+      - Scelta tipo mappa: stradale / satellite
+      - Indicatore vento con freccia direzionale
+      - Info percorso: km totali, dislivello, tempo stimato
+    </mappa_interattiva>
+
+    <gestione_percorsi>
+      - Salvataggio percorsi preferiti (localStorage, senza login)
+      - Nome personalizzato per ogni percorso salvato
+      - Visualizzazione lista percorsi salvati con: nome, km, dislivello, data
+      - Note personali per ogni percorso
+      - Eliminazione percorso salvato
+      - Caricamento percorso salvato per visualizzazione/modifica
+    </gestione_percorsi>
+
+    <esportazione>
+      - Esportazione percorso in formato GPX
+      - Download file GPX per Garmin
+    </esportazione>
+
+    <gestione_errori>
+      - Messaggio se non disponibili previsioni meteo
+      - Suggerimento percorsi alternativi se non trovato percorso esatto
+      - Spiegazione chiara di cosa non è riuscito e perché
+      - Proposta di modificare i parametri se impossibile generare percorso
+    </gestione_errori>
+
+    <personalizzazione>
+      - Tema chiaro / scuro (scelta utente)
+      - Unità di misura: km e metri
+      - Lingua: italiano
+    </personalizzazione>
+
+    <layout_responsive>
+      - Desktop: pannello input a sinistra, mappa a destra
+      - Mobile: pannello input sopra, mappa sotto
+      - Navigazione fluida su tutti i dispositivi
+    </layout_responsive>
+  </core_features>
+
+  <database_schema>
+    <tables>
+      <saved_routes>
+        - id (INTEGER PRIMARY KEY)
+        - name (TEXT)
+        - start_address (TEXT)
+        - distance_km (REAL)
+        - elevation_m (REAL)
+        - route_data (TEXT/JSON - coordinate del percorso)
+        - notes (TEXT)
+        - created_at (DATETIME)
+        - updated_at (DATETIME)
+      </saved_routes>
+      <user_preferences>
+        - id (INTEGER PRIMARY KEY)
+        - theme (TEXT - 'light' o 'dark')
+        - default_distance (REAL)
+        - default_elevation (REAL)
+        - avoid_traffic (BOOLEAN)
+        - prefer_scenic (BOOLEAN)
+        - avoid_narrow (BOOLEAN)
+        - include_poi (BOOLEAN)
+      </user_preferences>
+    </tables>
+  </database_schema>
+
+  <api_endpoints_summary>
+    <routing>
+      - POST /api/routes/generate - Genera nuovo percorso
+      - GET /api/routes/saved - Lista percorsi salvati
+      - POST /api/routes/save - Salva percorso
+      - GET /api/routes/:id - Dettaglio percorso salvato
+      - PUT /api/routes/:id - Aggiorna percorso
+      - DELETE /api/routes/:id - Elimina percorso
+      - GET /api/routes/:id/gpx - Esporta GPX
+    </routing>
+    <weather>
+      - GET /api/weather/forecast - Previsioni meteo per data/ora/coordinate
+    </weather>
+    <geocoding>
+      - GET /api/geocode - Geocoding indirizzo -> coordinate
+    </geocoding>
+    <preferences>
+      - GET /api/preferences - Recupera preferenze utente
+      - PUT /api/preferences - Salva preferenze utente
+    </preferences>
+  </api_endpoints_summary>
+
+  <ui_layout>
+    <main_structure>
+      Layout a due colonne (desktop):
+      - Colonna sinistra (30-35%): Pannello input con tutti i controlli
+      - Colonna destra (65-70%): Mappa interattiva a schermo pieno
+
+      Layout mobile:
+      - Pannello input in alto (collassabile)
+      - Mappa sotto che occupa resto dello schermo
+    </main_structure>
+
+    <pannello_input>
+      - Header con logo "Bike Manager"
+      - Campo indirizzo con autocomplete
+      - Date/time picker per data partenza
+      - Slider km con valore numerico
+      - Slider dislivello con valore numerico
+      - Sezione opzioni (checkbox)
+      - Pulsante "Genera Percorso" prominente
+      - Sezione percorsi salvati (lista espandibile)
+      - Toggle tema chiaro/scuro
+    </pannello_input>
+
+    <pannello_mappa>
+      - Mappa full-height
+      - Controlli zoom
+      - Selettore tipo mappa (stradale/satellite)
+      - Indicatore vento (overlay)
+      - Info box percorso (km, dislivello, tempo)
+      - Profilo altimetrico (pannello inferiore espandibile)
+      - Pulsante esporta GPX
+    </pannello_mappa>
+  </ui_layout>
+
+  <design_system>
+    <color_palette>
+      <light_theme>
+        - Primary: #2563eb (blu)
+        - Secondary: #10b981 (verde)
+        - Background: #ffffff
+        - Surface: #f3f4f6
+        - Text: #1f2937
+        - Accent: #f59e0b (arancione per percorso)
+      </light_theme>
+      <dark_theme>
+        - Primary: #3b82f6 (blu chiaro)
+        - Secondary: #34d399 (verde chiaro)
+        - Background: #1f2937
+        - Surface: #374151
+        - Text: #f9fafb
+        - Accent: #fbbf24 (arancione per percorso)
+      </dark_theme>
+    </color_palette>
+    <typography>
+      - Font principale: Inter o system-ui
+      - Titoli: 600-700 weight
+      - Body: 400 weight
+      - Numeri/dati: tabular-nums per allineamento
+    </typography>
+  </design_system>
+
+  <implementation_steps>
+    <step number="1">
+      <title>Setup Progetto Base</title>
+      <tasks>
+        - Inizializzare progetto React (Vite)
+        - Configurare Express.js backend
+        - Setup SQLite database
+        - Configurare API keys per servizi esterni
+        - Struttura cartelle frontend/backend
+      </tasks>
+    </step>
+    <step number="2">
+      <title>Layout e UI Base</title>
+      <tasks>
+        - Implementare layout a due colonne
+        - Creare pannello input con tutti i controlli
+        - Integrare libreria mappe (Leaflet/Mapbox)
+        - Implementare tema chiaro/scuro
+        - Responsive design per mobile
+      </tasks>
+    </step>
+    <step number="3">
+      <title>Geocoding e Mappa</title>
+      <tasks>
+        - Integrazione geocoding per indirizzi
+        - Visualizzazione mappa interattiva
+        - Anteprima posizione su inserimento indirizzo
+        - Selettore tipo mappa
+      </tasks>
+    </step>
+    <step number="4">
+      <title>Integrazione Meteo</title>
+      <tasks>
+        - Integrazione API meteo
+        - Recupero previsioni vento per data/ora
+        - Visualizzazione indicatore vento
+        - Gestione errori meteo
+      </tasks>
+    </step>
+    <step number="5">
+      <title>Generazione Percorso</title>
+      <tasks>
+        - Algoritmo generazione percorso ad anello
+        - Ottimizzazione per vento a favore nel ritorno
+        - Filtro solo strade asfaltate
+        - Applicazione opzioni (traffico, panoramiche, ecc.)
+        - Visualizzazione percorso su mappa
+        - Profilo altimetrico
+      </tasks>
+    </step>
+    <step number="6">
+      <title>Modifica Percorso</title>
+      <tasks>
+        - Drag & drop waypoints sulla mappa
+        - Ricalcolo percorso dopo modifica
+        - Aggiornamento info (km, dislivello)
+      </tasks>
+    </step>
+    <step number="7">
+      <title>Salvataggio e Gestione Percorsi</title>
+      <tasks>
+        - Salvataggio percorsi in localStorage/DB
+        - Lista percorsi salvati
+        - Caricamento, modifica, eliminazione
+        - Note personalizzate
+      </tasks>
+    </step>
+    <step number="8">
+      <title>Esportazione GPX</title>
+      <tasks>
+        - Generazione file GPX
+        - Download per Garmin
+      </tasks>
+    </step>
+    <step number="9">
+      <title>Gestione Errori e UX</title>
+      <tasks>
+        - Messaggi errore user-friendly
+        - Suggerimenti percorsi alternativi
+        - Spiegazioni chiare delle scelte dell'algoritmo
+        - Loading states
+      </tasks>
+    </step>
+    <step number="10">
+      <title>Testing e Rifinitura</title>
+      <tasks>
+        - Test su vari dispositivi
+        - Ottimizzazione performance
+        - Bug fixing
+        - Documentazione
+      </tasks>
+    </step>
+  </implementation_steps>
+
+  <success_criteria>
+    <functionality>
+      - L'utente può generare un percorso specificando km e dislivello
+      - Il percorso considera il vento reale e ottimizza il ritorno
+      - Solo strade asfaltate vengono utilizzate
+      - I percorsi possono essere salvati e ricaricati
+      - L'esportazione GPX funziona con Garmin
+    </functionality>
+    <user_experience>
+      - Interfaccia intuitiva, utilizzabile senza istruzioni
+      - Feedback chiaro durante la generazione
+      - Spiegazioni comprensibili delle scelte dell'app
+      - Responsive su mobile e desktop
+    </user_experience>
+    <technical_quality>
+      - Nessun crash o errore bloccante
+      - Tempi di risposta accettabili (<5s per generazione)
+      - Dati persistenti e non persi
+    </technical_quality>
+    <design_polish>
+      - Tema chiaro e scuro funzionanti
+      - Mappa fluida e interattiva
+      - Layout pulito e professionale
+    </design_polish>
+  </success_criteria>
+</project_specification>
