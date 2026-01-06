@@ -122,7 +122,16 @@ export const useStore = create(
       loadRoute: (id) => {
         const route = get().savedRoutes.find(r => r.id === id)
         if (route) {
-          set({ currentRoute: route })
+          // Extract waypoints from route coordinates for editing
+          const coords = route.coordinates || []
+          const waypointIndices = []
+          const waypointStep = Math.max(1, Math.floor(coords.length / 5)) // 5 waypoints max
+          for (let i = waypointStep; i < coords.length - waypointStep; i += waypointStep) {
+            waypointIndices.push(i)
+          }
+          const waypoints = waypointIndices.map(i => ({ lat: coords[i].lat, lng: coords[i].lng }))
+
+          set({ currentRoute: route, waypoints })
         }
       },
 

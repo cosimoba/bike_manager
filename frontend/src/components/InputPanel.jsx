@@ -7,6 +7,72 @@ import RouteOptions from './RouteOptions'
 import SavedRoutesList from './SavedRoutesList'
 import ThemeToggle from './ThemeToggle'
 
+// Generate GPX XML from route data
+function generateGPXContent(route) {
+  const name = route.name || 'Percorso Bike Manager'
+  const coordinates = route.coordinates || []
+
+  let gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Bike Manager"
+  xmlns="http://www.topografix.com/GPX/1/1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+  <metadata>
+    <name>${name}</name>
+    <desc>Percorso ciclabile generato da Bike Manager</desc>
+    <author><name>Bike Manager</name></author>
+    <time>${new Date().toISOString()}</time>
+  </metadata>
+  <trk>
+    <name>${name}</name>
+    <type>Cycling</type>
+    <trkseg>
+`
+
+  for (const coord of coordinates) {
+    gpx += `      <trkpt lat="${coord.lat.toFixed(6)}" lon="${coord.lng.toFixed(6)}">`
+    if (coord.elevation !== undefined) {
+      gpx += `<ele>${coord.elevation.toFixed(1)}</ele>`
+    }
+    gpx += `</trkpt>\n`
+  }
+
+  gpx += `    </trkseg>
+  </trk>
+  <rte>
+    <name>${name}</name>
+    <type>Cycling</type>
+`
+
+  for (const coord of coordinates) {
+    gpx += `    <rtept lat="${coord.lat.toFixed(6)}" lon="${coord.lng.toFixed(6)}">`
+    if (coord.elevation !== undefined) {
+      gpx += `<ele>${coord.elevation.toFixed(1)}</ele>`
+    }
+    gpx += `</rtept>\n`
+  }
+
+  gpx += `  </rte>
+</gpx>`
+
+  return gpx
+}
+
+// Download GPX file
+function downloadGPX(route) {
+  const gpxContent = generateGPXContent(route)
+  const blob = new Blob([gpxContent], { type: 'application/gpx+xml' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  const fileName = (route.name || 'percorso').replace(/[^a-zA-Z0-9]/g, '_') + '.gpx'
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
 function InputPanel() {
   const {
     distance,
@@ -146,7 +212,7 @@ function InputPanel() {
               Salva
             </button>
             <button
-              onClick={() => window.open(`/api/routes/${currentRoute.id}/gpx`, '_blank')}
+              onClick={() => downloadGPX(currentRoute)}
               className="flex-1 btn btn-secondary"
             >
               Esporta GPX
