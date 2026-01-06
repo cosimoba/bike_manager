@@ -5,7 +5,7 @@ const OPENROUTESERVICE_API_KEY = process.env.OPENROUTESERVICE_API_KEY
 /**
  * Generate a cycling route optimized for wind conditions
  */
-export async function generateRoute({ startLat, startLng, distance, elevation, departureDate, options }) {
+export async function generateRoute({ startLat, startLng, distance, elevation, departureDate, options, waypoints, recalculate }) {
   // Get wind forecast for the departure time
   let windInfo = null
   let windExplanation = ''
@@ -35,7 +35,10 @@ export async function generateRoute({ startLat, startLng, distance, elevation, d
 
   // Generate route using external API or fallback
   let routeData
-  if (OPENROUTESERVICE_API_KEY) {
+  if (recalculate && waypoints && waypoints.length > 0) {
+    // Recalculate route through user-defined waypoints
+    routeData = generateRouteWithWaypoints(startLat, startLng, waypoints, windInfo)
+  } else if (OPENROUTESERVICE_API_KEY) {
     routeData = await generateRouteWithORS(startLat, startLng, distance, elevation, windInfo, options)
   } else {
     // Generate a demo route for testing without API key
@@ -43,8 +46,10 @@ export async function generateRoute({ startLat, startLng, distance, elevation, d
   }
 
   // Calculate estimated time (assuming average speed of 25 km/h, adjusted for elevation)
-  const avgSpeed = 25 - (elevation / 100) // Reduce speed by 1 km/h per 100m elevation
-  const hours = distance / Math.max(avgSpeed, 15)
+  const routeElevation = routeData.elevation || elevation || 100
+  const routeDistance = routeData.distance || distance || 40
+  const avgSpeed = 25 - (routeElevation / 100) // Reduce speed by 1 km/h per 100m elevation
+  const hours = routeDistance / Math.max(avgSpeed, 15)
   const estimatedTime = formatDuration(hours)
 
   return {
@@ -107,6 +112,85 @@ async function generateRouteWithORS(startLat, startLng, distance, elevation, win
     // Fallback to demo route
     return generateDemoRoute(startLat, startLng, distance, elevation, windInfo)
   }
+}
+
+/**
+ * Generate route through user-defined waypoints
+ */
+function generateRouteWithWaypoints(startLat, startLng, waypoints, windInfo) {
+  const coordinates = []
+  const elevationProfile = []
+
+  // Add start point
+  coordinates.push({ lat: startLat, lng: startLng })
+
+  // For each pair of points, interpolate
+  const allPoints = [
+    { lat: startLat, lng: startLng },
+    ...waypoints,
+    { lat: startLat, lng: startLng } // Return to start
+  ]
+
+  let totalDistance = 0
+  for (let i = 0; i < allPoints.length - 1; i++) {
+    const from = allPoints[i]
+    const to = allPoints[i + 1]
+
+    // Calculate distance between points
+    const segmentDistance = haversineDistance(from.lat, from.lng, to.lat, to.lng)
+    totalDistance += segmentDistance
+
+    // Interpolate points along the segment
+    const numIntermediatePoints = Math.max(5, Math.floor(segmentDistance / 2))
+    for (let j = 1; j <= numIntermediatePoints; j++) {
+      const t = j / numIntermediatePoints
+      coordinates.push({
+        lat: from.lat + (to.lat - from.lat) * t,
+        lng: from.lng + (to.lng - from.lng) * t
+      })
+    }
+  }
+
+  // Ensure route is closed
+  coordinates[coordinates.length - 1] = { lat: startLat, lng: startLng }
+
+  // Generate elevation profile
+  const totalPoints = coordinates.length
+  const maxElevation = 100 + Math.random() * 50
+  for (let i = 0; i < totalPoints; i++) {
+    const progress = i / totalPoints
+    const distanceAtPoint = progress * totalDistance
+    const elevationAtPoint = maxElevation * Math.sin(progress * Math.PI) * 0.5 + Math.random() * 15
+
+    elevationProfile.push({
+      distance: distanceAtPoint,
+      elevation: Math.max(0, elevationAtPoint)
+    })
+  }
+
+  const elevation = Math.round(maxElevation * 0.7)
+
+  return {
+    coordinates,
+    distance: Math.round(totalDistance * 10) / 10,
+    elevation,
+    elevationProfile
+  }
+}
+
+/**
+ * Calculate distance between two points using Haversine formula
+ */
+function haversineDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371 // Earth's radius in km
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLng = (lng2 - lng1) * Math.PI / 180
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return R * c
 }
 
 /**

@@ -1,8 +1,9 @@
 import { Router } from 'express'
-import { getDatabase } from '../utils/database.js'
+import { getDatabase, saveDatabase } from '../utils/database.js'
 import { generateRoute } from '../services/routeGenerator.js'
 import { generateGPX } from '../services/gpxExporter.js'
 
+// Router for route-related endpoints
 const router = Router()
 
 // Generate a new route
@@ -32,33 +33,69 @@ router.post('/generate', async (req, res, next) => {
   }
 })
 
-// Get all saved routes
-router.get('/saved', (req, res, next) => {
+// Recalculate route through waypoints
+router.post('/recalculate', async (req, res, next) => {
   try {
-    const db = getDatabase()
-    const routes = db.prepare(`
+    const { startLat, startLng, waypoints, departureDate, options } = req.body
+
+    if (!startLat || !startLng) {
+      return res.status(400).json({
+        error: true,
+        message: 'Coordinate di partenza richieste'
+      })
+    }
+
+    if (!waypoints || !Array.isArray(waypoints)) {
+      return res.status(400).json({
+        error: true,
+        message: 'Waypoints richiesti'
+      })
+    }
+
+    const route = await generateRoute({
+      startLat,
+      startLng,
+      waypoints: waypoints,
+      departureDate: departureDate || new Date().toISOString(),
+      options: options || {},
+      recalculate: true
+    })
+
+    res.json(route)
+  } catch (error) {
+    next(error)
+  }
+})
+
+// Get all saved routes
+router.get('/saved', async (req, res, next) => {
+  try {
+    const db = await getDatabase()
+    const result = db.exec(`
       SELECT id, name, start_address, distance_km, elevation_m, notes, created_at, updated_at
       FROM saved_routes
       ORDER BY created_at DESC
-    `).all()
+    `)
 
-    res.json(routes.map(r => ({
-      id: r.id,
-      name: r.name,
-      startAddress: r.start_address,
-      distance: r.distance_km,
-      elevation: r.elevation_m,
-      notes: r.notes,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at
-    })))
+    const routes = result.length > 0 ? result[0].values.map(row => ({
+      id: row[0],
+      name: row[1],
+      startAddress: row[2],
+      distance: row[3],
+      elevation: row[4],
+      notes: row[5],
+      createdAt: row[6],
+      updatedAt: row[7]
+    })) : []
+
+    res.json(routes)
   } catch (error) {
     next(error)
   }
 })
 
 // Save a new route
-router.post('/save', (req, res, next) => {
+router.post('/save', async (req, res, next) => {
   try {
     const { name, startAddress, distance, elevation, routeData, notes } = req.body
 
@@ -69,14 +106,19 @@ router.post('/save', (req, res, next) => {
       })
     }
 
-    const db = getDatabase()
-    const result = db.prepare(`
+    const db = await getDatabase()
+    db.run(`
       INSERT INTO saved_routes (name, start_address, distance_km, elevation_m, route_data, notes)
       VALUES (?, ?, ?, ?, ?, ?)
-    `).run(name, startAddress || '', distance || 0, elevation || 0, JSON.stringify(routeData || {}), notes || '')
+    `, [name, startAddress || '', distance || 0, elevation || 0, JSON.stringify(routeData || {}), notes || ''])
+
+    const result = db.exec('SELECT last_insert_rowid() as id')
+    const id = result.length > 0 ? result[0].values[0][0] : 0
+
+    saveDatabase()
 
     res.status(201).json({
-      id: result.lastInsertRowid,
+      id,
       message: 'Percorso salvato con successo'
     })
   } catch (error) {
@@ -85,19 +127,28 @@ router.post('/save', (req, res, next) => {
 })
 
 // Get a specific route by ID
-router.get('/:id', (req, res, next) => {
+router.get('/:id', async (req, res, next) => {
   try {
-    const db = getDatabase()
-    const route = db.prepare(`
+    const db = await getDatabase()
+    const result = db.exec(`
       SELECT * FROM saved_routes WHERE id = ?
-    `).get(req.params.id)
+    `, [parseInt(req.params.id)])
 
-    if (!route) {
+    if (result.length === 0 || result[0].values.length === 0) {
       return res.status(404).json({
         error: true,
         message: 'Percorso non trovato'
       })
     }
+
+    const row = result[0].values[0]
+    const columns = result[0].columns
+
+    // Build object from columns and values
+    const route = {}
+    columns.forEach((col, i) => {
+      route[col] = row[i]
+    })
 
     res.json({
       id: route.id,
@@ -116,27 +167,31 @@ router.get('/:id', (req, res, next) => {
 })
 
 // Update a route
-router.put('/:id', (req, res, next) => {
+router.put('/:id', async (req, res, next) => {
   try {
     const { name, notes, routeData } = req.body
-    const db = getDatabase()
+    const db = await getDatabase()
 
-    const existing = db.prepare('SELECT id FROM saved_routes WHERE id = ?').get(req.params.id)
-    if (!existing) {
+    const existing = db.exec('SELECT id FROM saved_routes WHERE id = ?', [parseInt(req.params.id)])
+    if (existing.length === 0 || existing[0].values.length === 0) {
       return res.status(404).json({
         error: true,
         message: 'Percorso non trovato'
       })
     }
 
-    db.prepare(`
-      UPDATE saved_routes
-      SET name = COALESCE(?, name),
-          notes = COALESCE(?, notes),
-          route_data = COALESCE(?, route_data),
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).run(name, notes, routeData ? JSON.stringify(routeData) : null, req.params.id)
+    // Update the route with provided values
+    if (name !== undefined) {
+      db.run('UPDATE saved_routes SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [name, parseInt(req.params.id)])
+    }
+    if (notes !== undefined) {
+      db.run('UPDATE saved_routes SET notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [notes, parseInt(req.params.id)])
+    }
+    if (routeData !== undefined) {
+      db.run('UPDATE saved_routes SET route_data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [JSON.stringify(routeData), parseInt(req.params.id)])
+    }
+
+    saveDatabase()
 
     res.json({ message: 'Percorso aggiornato con successo' })
   } catch (error) {
@@ -145,17 +200,21 @@ router.put('/:id', (req, res, next) => {
 })
 
 // Delete a route
-router.delete('/:id', (req, res, next) => {
+router.delete('/:id', async (req, res, next) => {
   try {
-    const db = getDatabase()
-    const result = db.prepare('DELETE FROM saved_routes WHERE id = ?').run(req.params.id)
+    const db = await getDatabase()
 
-    if (result.changes === 0) {
+    // Check if exists first
+    const existing = db.exec('SELECT id FROM saved_routes WHERE id = ?', [parseInt(req.params.id)])
+    if (existing.length === 0 || existing[0].values.length === 0) {
       return res.status(404).json({
         error: true,
         message: 'Percorso non trovato'
       })
     }
+
+    db.run('DELETE FROM saved_routes WHERE id = ?', [parseInt(req.params.id)])
+    saveDatabase()
 
     res.json({ message: 'Percorso eliminato con successo' })
   } catch (error) {
@@ -164,19 +223,28 @@ router.delete('/:id', (req, res, next) => {
 })
 
 // Export route as GPX
-router.get('/:id/gpx', (req, res, next) => {
+router.get('/:id/gpx', async (req, res, next) => {
   try {
-    const db = getDatabase()
-    const route = db.prepare(`
+    const db = await getDatabase()
+    const result = db.exec(`
       SELECT * FROM saved_routes WHERE id = ?
-    `).get(req.params.id)
+    `, [parseInt(req.params.id)])
 
-    if (!route) {
+    if (result.length === 0 || result[0].values.length === 0) {
       return res.status(404).json({
         error: true,
         message: 'Percorso non trovato'
       })
     }
+
+    const row = result[0].values[0]
+    const columns = result[0].columns
+
+    // Build object from columns and values
+    const route = {}
+    columns.forEach((col, i) => {
+      route[col] = row[i]
+    })
 
     const routeData = JSON.parse(route.route_data || '{}')
     const gpx = generateGPX({

@@ -26,6 +26,7 @@ export const useStore = create(
       currentRoute: null, // { coordinates, distance, elevation, estimatedTime, windInfo }
       isGenerating: false,
       routeError: null,
+      waypoints: [], // Array of draggable waypoints { lat, lng }
 
       // Saved routes
       savedRoutes: [],
@@ -54,7 +55,50 @@ export const useStore = create(
       setCurrentRoute: (route) => set({ currentRoute: route }),
       setIsGenerating: (value) => set({ isGenerating: value }),
       setRouteError: (error) => set({ routeError: error }),
-      clearRoute: () => set({ currentRoute: null, routeError: null, windInfo: null }),
+      clearRoute: () => set({ currentRoute: null, routeError: null, windInfo: null, waypoints: [] }),
+
+      // Actions - Waypoints
+      setWaypoints: (waypoints) => set({ waypoints }),
+      updateWaypoint: async (index, newPosition) => {
+        const state = get()
+        const newWaypoints = [...state.waypoints]
+        newWaypoints[index] = newPosition
+        set({ waypoints: newWaypoints, isGenerating: true })
+
+        // Recalculate route through waypoints
+        try {
+          const response = await fetch('/api/routes/recalculate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              startLat: state.startCoordinates.lat,
+              startLng: state.startCoordinates.lng,
+              waypoints: newWaypoints,
+              departureDate: state.departureDate.toISOString(),
+              options: {
+                avoidTraffic: state.avoidTraffic,
+                preferScenic: state.preferScenic,
+                avoidNarrow: state.avoidNarrow,
+                includePOI: state.includePOI
+              }
+            })
+          })
+
+          if (response.ok) {
+            const routeData = await response.json()
+            set({
+              currentRoute: routeData.route,
+              windInfo: routeData.windInfo,
+              isGenerating: false
+            })
+          } else {
+            set({ isGenerating: false })
+          }
+        } catch (error) {
+          console.error('Error recalculating route:', error)
+          set({ isGenerating: false })
+        }
+      },
 
       // Actions - Wind Info
       setWindInfo: (info) => set({ windInfo: info }),
@@ -160,9 +204,19 @@ export const useStore = create(
           }
 
           const routeData = await response.json()
+          // Extract waypoints from route (every 10th point for draggable waypoints)
+          const coords = routeData.route.coordinates || []
+          const waypointIndices = []
+          const waypointStep = Math.max(1, Math.floor(coords.length / 5)) // 5 waypoints max
+          for (let i = waypointStep; i < coords.length - waypointStep; i += waypointStep) {
+            waypointIndices.push(i)
+          }
+          const waypoints = waypointIndices.map(i => ({ lat: coords[i].lat, lng: coords[i].lng }))
+
           set({
             currentRoute: routeData.route,
             windInfo: routeData.windInfo,
+            waypoints: waypoints,
             isGenerating: false
           })
         } catch (error) {

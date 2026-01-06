@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from 'react'
-import { MapContainer, TileLayer, Polyline, Marker, useMap } from 'react-leaflet'
+import { useEffect, useState, useRef, useMemo } from 'react'
+import { MapContainer, TileLayer, Polyline, Marker, useMap, Circle } from 'react-leaflet'
 import { useStore } from '../store/useStore'
 import WindIndicator from './WindIndicator'
 import ElevationProfile from './ElevationProfile'
@@ -18,6 +18,14 @@ let DefaultIcon = L.icon({
 })
 L.Marker.prototype.options.icon = DefaultIcon
 
+// Create a custom waypoint icon (smaller, different color)
+const WaypointIcon = L.divIcon({
+  className: 'waypoint-marker',
+  html: '<div style="width: 16px; height: 16px; background-color: #3b82f6; border: 3px solid white; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.3); cursor: grab;"></div>',
+  iconSize: [16, 16],
+  iconAnchor: [8, 8]
+})
+
 // Component to recenter map when coordinates change
 function MapUpdater({ center }) {
   const map = useMap()
@@ -31,6 +39,34 @@ function MapUpdater({ center }) {
   return null
 }
 
+// Draggable waypoint component
+function DraggableWaypoint({ position, index, onDragEnd }) {
+  const markerRef = useRef(null)
+
+  const eventHandlers = useMemo(
+    () => ({
+      dragend() {
+        const marker = markerRef.current
+        if (marker != null) {
+          const newPos = marker.getLatLng()
+          onDragEnd(index, { lat: newPos.lat, lng: newPos.lng })
+        }
+      },
+    }),
+    [index, onDragEnd],
+  )
+
+  return (
+    <Marker
+      position={[position.lat, position.lng]}
+      draggable={true}
+      eventHandlers={eventHandlers}
+      ref={markerRef}
+      icon={WaypointIcon}
+    />
+  )
+}
+
 function MapPanel() {
   const {
     startCoordinates,
@@ -40,7 +76,9 @@ function MapPanel() {
     showElevationProfile,
     toggleElevationProfile,
     theme,
-    windInfo
+    windInfo,
+    waypoints,
+    updateWaypoint
   } = useStore()
 
   // Default center: Francavilla Fontana
@@ -83,6 +121,16 @@ function MapPanel() {
             opacity={0.8}
           />
         )}
+
+        {/* Draggable waypoints */}
+        {waypoints && waypoints.map((wp, index) => (
+          <DraggableWaypoint
+            key={`waypoint-${index}`}
+            position={wp}
+            index={index}
+            onDragEnd={updateWaypoint}
+          />
+        ))}
       </MapContainer>
 
       {/* Map Type Toggle */}
