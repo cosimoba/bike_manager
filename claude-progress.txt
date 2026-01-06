@@ -1,0 +1,147 @@
+# Bike Manager - Development Progress
+
+## Session 1: Initializer Agent (Completed)
+Date: January 6, 2025
+
+### Completed Tasks
+
+1. **Read and analyzed app_spec.txt**
+   - App: Bike Manager - Cycling route generator for road bikes
+   - Main feature: Generate loop routes optimized for wind conditions
+   - Target area: Francavilla Fontana (BR), Puglia, Italy
+   - No authentication required (anonymous users)
+
+2. **Created 52 Features via feature_create_bulk API**
+   - All features stored in SQLite database (features.db)
+   - Categories: functional and style
+   - Coverage includes:
+     - Core functionality (route generation, saving, loading, export)
+     - UI components (sliders, map, input panel)
+     - Weather integration and wind optimization
+     - Theme switching (light/dark)
+     - GPX export
+     - API endpoints testing
+     - Responsive design
+     - Error handling
+     - Data persistence
+
+3. **Created init.sh and start.sh scripts**
+   - init.sh: Installs dependencies, creates .env template, initializes DB
+   - start.sh: Starts both frontend and backend servers
+
+4. **Created Complete Project Structure**
+
+   Frontend (React + Vite):
+   - /frontend/src/components/
+     - InputPanel.jsx - Main input form panel
+     - MapPanel.jsx - Interactive Leaflet map
+     - AddressInput.jsx - Address autocomplete with geocoding
+     - DateTimePicker.jsx - Departure date/time selection
+     - Slider.jsx - Reusable slider for km and elevation
+     - RouteOptions.jsx - Route option checkboxes
+     - SavedRoutesList.jsx - Saved routes management
+     - ThemeToggle.jsx - Light/dark theme toggle
+     - WindIndicator.jsx - Wind direction and speed display
+     - ElevationProfile.jsx - Route elevation chart
+   - /frontend/src/store/useStore.js - Zustand state management
+   - /frontend/src/styles/index.css - Tailwind CSS configuration
+   - Configuration files (vite, tailwind, postcss)
+
+   Backend (Express.js + SQLite):
+   - /backend/src/routes/
+     - routes.js - CRUD for saved routes + generation
+     - weather.js - Weather forecast endpoint
+     - geocode.js - Address geocoding
+     - preferences.js - User preferences
+   - /backend/src/services/
+     - routeGenerator.js - Route generation logic
+     - weatherService.js - Open-Meteo/OpenWeatherMap integration
+     - geocodeService.js - Nominatim geocoding
+     - gpxExporter.js - GPX file generation
+   - /backend/src/utils/database.js - SQLite database setup
+
+5. **Initialized Git Repository**
+   - Created .gitignore
+   - Made initial commit with all project files
+
+### Technology Stack Implemented
+- Frontend: React 18, Vite, Tailwind CSS, Zustand, React-Leaflet
+- Backend: Node.js, Express.js, better-sqlite3
+- External APIs: Open-Meteo (weather), Nominatim (geocoding)
+- Optional APIs: OpenRouteService, OpenWeatherMap (with API keys)
+
+### What's Ready for Next Session
+- Project structure is complete and ready for implementation
+- 52 features need to be implemented and tested
+- Run `./init.sh` to set up environment
+- Run `./start.sh` to start development servers
+
+### Next Steps for Following Agents
+1. Run `feature_get_next` to get the first feature to implement
+2. Implement features one by one, testing thoroughly
+3. Mark features as passing with `feature_mark_passing`
+4. Focus on making the route generation work with real APIs
+5. Ensure all UI components render correctly
+6. Test responsive layout on mobile/tablet
+
+### Feature Statistics
+- Total Features: 52
+- Passing: 16
+- In Progress: 0
+- Remaining: 36
+- Completion: 30.8%
+
+---
+
+## Session 2: Feature Implementation (Completed)
+Date: January 6, 2026
+
+### Completed Tasks
+
+1. **Verified existing functionality (Regression Testing)**
+   - Application loads correctly
+   - Route generation works with address input
+   - Wind information displays correctly
+   - Map type selector (street/satellite) works
+
+2. **Tested and Verified Features #13-16**
+   - Feature #13: Map type selector (street/satellite) - PASSING
+   - Feature #14: Route info display (km, elevation, time) - PASSING
+   - Feature #15: Elevation profile display - PASSING
+   - Feature #16: Drag waypoints to modify route - PASSING (NEW IMPLEMENTATION)
+
+3. **Implemented Draggable Waypoints Feature**
+   - Added waypoints state management to Zustand store
+   - Created DraggableWaypoint component with custom blue circular markers
+   - Implemented /api/routes/recalculate backend endpoint
+   - Added generateRouteWithWaypoints function with Haversine distance calculation
+   - Route automatically recalculates when waypoints are dragged
+   - Route info and elevation profile update dynamically
+
+### Code Changes Made
+- `frontend/src/components/MapPanel.jsx` - Added DraggableWaypoint component and waypoint rendering
+- `frontend/src/store/useStore.js` - Added waypoints state, setWaypoints, updateWaypoint actions
+- `backend/src/routes/routes.js` - Added /recalculate POST endpoint
+- `backend/src/services/routeGenerator.js` - Added generateRouteWithWaypoints and haversineDistance functions
+
+### Feature Statistics (End of Session)
+- Total Features: 52
+- Passing: 16 (up from 12)
+- In Progress: 0
+- Remaining: 36
+- Completion: 30.8%
+
+### Next Steps for Following Agents
+1. Run `feature_get_next` to get the next feature to implement
+2. Continue testing and implementing features
+3. Focus on save route functionality and GPX export next
+4. Test theme switching (light/dark)
+5. Verify responsive layout
+
+### Notes for Future Agents
+- The app uses localStorage for route persistence (frontend) AND SQLite (backend)
+- Weather API (Open-Meteo) is free and doesn't require API key
+- Geocoding uses Nominatim (free, no API key required)
+- For route generation, OpenRouteService API key is recommended but has fallback
+- All UI text should be in Italian as per spec
+- Default location is Francavilla Fontana, BR (40.5317, 17.5847)
