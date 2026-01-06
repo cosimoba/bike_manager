@@ -4,7 +4,7 @@ import InputPanel from './components/InputPanel'
 import MapPanel from './components/MapPanel'
 
 function App() {
-  const { theme, loadPreferences } = useStore()
+  const { theme, loadPreferences, isInputPanelCollapsed, toggleInputPanel } = useStore()
 
   useEffect(() => {
     loadPreferences()
@@ -21,13 +21,27 @@ function App() {
 
   return (
     <div className="h-screen w-screen flex flex-col md:flex-row bg-background-light dark:bg-background-dark">
-      {/* Input Panel - Left side on desktop, top on mobile */}
-      <div className="w-full md:w-[35%] lg:w-[30%] h-auto md:h-full overflow-y-auto">
+      {/* Mobile collapse toggle button - only visible on mobile */}
+      <button
+        onClick={toggleInputPanel}
+        className="md:hidden w-full py-2 px-4 bg-primary-light dark:bg-primary-dark text-white flex items-center justify-between"
+        aria-label={isInputPanelCollapsed ? 'Espandi pannello' : 'Comprimi pannello'}
+      >
+        <span className="font-medium">🚴 Bike Manager</span>
+        <span className="text-xl">{isInputPanelCollapsed ? '▼' : '▲'}</span>
+      </button>
+
+      {/* Input Panel - Left side on desktop, top on mobile (collapsible) */}
+      <div
+        className={`w-full md:w-[35%] lg:w-[30%] md:h-full overflow-y-auto transition-all duration-300 ${
+          isInputPanelCollapsed ? 'h-0 overflow-hidden md:h-full md:overflow-y-auto' : 'h-auto max-h-[60vh] md:max-h-full'
+        }`}
+      >
         <InputPanel />
       </div>
 
       {/* Map Panel - Right side on desktop, bottom on mobile */}
-      <div className="flex-1 h-[50vh] md:h-full">
+      <div className={`flex-1 ${isInputPanelCollapsed ? 'h-[calc(100vh-40px)]' : 'h-[40vh]'} md:h-full transition-all duration-300`}>
         <MapPanel />
       </div>
     </div>

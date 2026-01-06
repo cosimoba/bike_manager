@@ -90,11 +90,15 @@ function InputPanel() {
 
   return (
     <div className="h-full bg-white dark:bg-gray-900 p-4 md:p-6 flex flex-col gap-4 overflow-y-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-2">
+      {/* Header - hidden on mobile since we have the collapse toggle */}
+      <div className="hidden md:flex items-center justify-between mb-2">
         <h1 className="text-2xl font-bold text-primary-light dark:text-primary-dark">
           🚴 Bike Manager
         </h1>
+        <ThemeToggle />
+      </div>
+      {/* Theme toggle for mobile - placed at top */}
+      <div className="flex md:hidden justify-end mb-2">
         <ThemeToggle />
       </div>
 
@@ -167,6 +171,24 @@ function InputPanel() {
       {routeError && (
         <div className="bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-700 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg">
           {routeError}
+        </div>
+      )}
+
+      {/* Parameter Warnings */}
+      {windInfo?.parameterWarning && (
+        <div className="bg-amber-100 dark:bg-amber-900/30 border border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 px-4 py-3 rounded-lg">
+          <p className="font-medium mb-2">⚠️ Avviso parametri:</p>
+          {windInfo.parameterWarning.warnings.map((warning, index) => (
+            <p key={index} className="text-sm mb-1">{warning}</p>
+          ))}
+          {windInfo.parameterWarning.suggestions.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-amber-400/30">
+              <p className="font-medium text-sm mb-1">💡 Suggerimenti:</p>
+              {windInfo.parameterWarning.suggestions.map((suggestion, index) => (
+                <p key={index} className="text-sm">{suggestion.message}</p>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

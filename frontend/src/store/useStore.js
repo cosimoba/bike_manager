@@ -38,6 +38,9 @@ export const useStore = create(
       mapType: 'street', // 'street' or 'satellite'
       showElevationProfile: true,
 
+      // Mobile UI state
+      isInputPanelCollapsed: false,
+
       // Actions - Route Parameters
       setStartAddress: (address) => set({ startAddress: address }),
       setStartCoordinates: (coords) => set({ startCoordinates: coords }),
@@ -106,6 +109,10 @@ export const useStore = create(
       // Actions - Map
       setMapType: (type) => set({ mapType: type }),
       toggleElevationProfile: () => set((state) => ({ showElevationProfile: !state.showElevationProfile })),
+
+      // Actions - Mobile UI
+      toggleInputPanel: () => set((state) => ({ isInputPanelCollapsed: !state.isInputPanelCollapsed })),
+      setInputPanelCollapsed: (collapsed) => set({ isInputPanelCollapsed: collapsed }),
 
       // Actions - Saved Routes
       saveRoute: (route) => set((state) => ({
