@@ -141,14 +141,17 @@ export const useStore = create(
           const response = await fetch('/api/preferences')
           if (response.ok) {
             const prefs = await response.json()
+            const currentState = get()
+            // Only apply server preferences for non-theme values
+            // Theme is managed locally via localStorage persistence
             set({
-              theme: prefs.theme || 'light',
-              distance: prefs.default_distance || 40,
-              elevation: prefs.default_elevation || 100,
-              avoidTraffic: prefs.avoid_traffic || false,
-              preferScenic: prefs.prefer_scenic || false,
-              avoidNarrow: prefs.avoid_narrow || false,
-              includePOI: prefs.include_poi || false
+              // Keep local theme - don't override from server
+              distance: prefs.default_distance || currentState.distance || 40,
+              elevation: prefs.default_elevation || currentState.elevation || 100,
+              avoidTraffic: prefs.avoid_traffic ?? currentState.avoidTraffic ?? false,
+              preferScenic: prefs.prefer_scenic ?? currentState.preferScenic ?? false,
+              avoidNarrow: prefs.avoid_narrow ?? currentState.avoidNarrow ?? false,
+              includePOI: prefs.include_poi ?? currentState.includePOI ?? false
             })
           }
         } catch (error) {
