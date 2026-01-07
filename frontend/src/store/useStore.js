@@ -191,6 +191,11 @@ export const useStore = create(
       generateRoute: async () => {
         const state = get()
 
+        // Prevent double-click / multiple calls while generating
+        if (state.isGenerating) {
+          return
+        }
+
         if (!state.startCoordinates) {
           set({ routeError: 'Per favore, inserisci un indirizzo di partenza valido' })
           return
