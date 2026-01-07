@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3'
+import initSqlJs from 'sql.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
@@ -9,26 +9,49 @@ const __dirname = path.dirname(__filename)
 const DB_PATH = process.env.DATABASE_PATH || path.join(__dirname, '../../data/bike_manager.db')
 
 let db = null
+let SQL = null
 
-export function getDatabase() {
+async function initSQL() {
+  if (!SQL) {
+    SQL = await initSqlJs()
+  }
+  return SQL
+}
+
+export async function getDatabase() {
   if (!db) {
+    const SqlJs = await initSQL()
+
     // Ensure data directory exists
     const dataDir = path.dirname(DB_PATH)
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true })
     }
 
-    db = new Database(DB_PATH)
-    db.pragma('journal_mode = WAL')
+    // Load existing database or create new one
+    if (fs.existsSync(DB_PATH)) {
+      const fileBuffer = fs.readFileSync(DB_PATH)
+      db = new SqlJs.Database(fileBuffer)
+    } else {
+      db = new SqlJs.Database()
+    }
   }
   return db
 }
 
-export function initDatabase() {
-  const database = getDatabase()
+export function saveDatabase() {
+  if (db) {
+    const data = db.export()
+    const buffer = Buffer.from(data)
+    fs.writeFileSync(DB_PATH, buffer)
+  }
+}
+
+export async function initDatabase() {
+  const database = await getDatabase()
 
   // Create saved_routes table
-  database.exec(`
+  database.run(`
     CREATE TABLE IF NOT EXISTS saved_routes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -43,7 +66,7 @@ export function initDatabase() {
   `)
 
   // Create user_preferences table
-  database.exec(`
+  database.run(`
     CREATE TABLE IF NOT EXISTS user_preferences (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       theme TEXT DEFAULT 'light',
@@ -59,19 +82,22 @@ export function initDatabase() {
   `)
 
   // Insert default preferences if not exists
-  const prefs = database.prepare('SELECT COUNT(*) as count FROM user_preferences').get()
-  if (prefs.count === 0) {
-    database.prepare(`
+  const result = database.exec('SELECT COUNT(*) as count FROM user_preferences')
+  const count = result.length > 0 ? result[0].values[0][0] : 0
+  if (count === 0) {
+    database.run(`
       INSERT INTO user_preferences (theme, default_distance, default_elevation)
       VALUES ('light', 40, 100)
-    `).run()
+    `)
   }
 
+  saveDatabase()
   console.log('Database initialized successfully')
 }
 
 export function closeDatabase() {
   if (db) {
+    saveDatabase()
     db.close()
     db = null
   }

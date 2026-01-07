@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Bike Manager"
+  xmlns="http://www.topografix.com/GPX/1/1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+  <metadata>
+    <name>Morning Training Route</name>
+    <desc>Percorso ciclabile generato da Bike Manager</desc>
+    <author><name>Bike Manager</name></author>
+    <time>2026-01-06T18:22:32.581Z</time>
+  </metadata>
+  <trk>
+    <name>Morning Training Route</name>
+    <type>Cycling</type>
+    <trkseg>
+      <trkpt lat="40.532164" lon="17.639996"></trkpt>
+      <trkpt lat="40.537177" lon="17.639368"></trkpt>
+      <trkpt lat="40.542079" lon="17.637846"></trkpt>
+      <trkpt lat="40.546793" lon="17.635455"></trkpt>
+      <trkpt lat="40.551245" lon="17.632231"></trkpt>
+      <trkpt lat="40.555365" lon="17.628225"></trkpt>
+      <trkpt lat="40.559087" lon="17.623501"></trkpt>
+      <trkpt lat="40.562353" lon="17.618134"></trkpt>
+      <trkpt lat="40.565111" lon="17.612207"></trkpt>
+      <trkpt lat="40.567319" lon="17.605815"></trkpt>
+      <trkpt lat="40.568940" lon="17.599057"></trkpt>
+      <trkpt lat="40.569949" lon="17.592041"></trkpt>
+      <trkpt lat="40.570331" lon="17.584878"></trkpt>
+      <trkpt lat="40.570080" lon="17.577680"></trkpt>
+      <trkpt lat="40.569199" lon="17.570561"></trkpt>
+      <trkpt lat="40.567703" lon="17.563633"></trkpt>
+      <trkpt lat="40.565614" lon="17.557005"></trkpt>
+      <trkpt lat="40.562966" lon="17.550782"></trkpt>
+      <trkpt lat="40.559801" lon="17.545062"></trkpt>
+      <trkpt lat="40.556169" lon="17.539935"></trkpt>
+      <trkpt lat="40.552126" lon="17.535482"></trkpt>
+      <trkpt lat="40.547737" lon="17.531774"></trkpt>
+      <trkpt lat="40.543071" lon="17.528869"></trkpt>
+      <trkpt lat="40.538202" lon="17.526812"></trkpt>
+      <trkpt lat="40.533205" lon="17.525636"></trkpt>
+      <trkpt lat="40.528161" lon="17.525359"></trkpt>
+      <trkpt lat="40.523148" lon="17.525987"></trkpt>
+      <trkpt lat="40.518245" lon="17.527508"></trkpt>
+      <trkpt lat="40.513531" lon="17.529900"></trkpt>
+      <trkpt lat="40.509079" lon="17.533124"></trkpt>
+      <trkpt lat="40.504959" lon="17.537130"></trkpt>
+      <trkpt lat="40.501237" lon="17.541853"></trkpt>
+      <trkpt lat="40.497971" lon="17.547221"></trkpt>
+      <trkpt lat="40.495213" lon="17.553148"></trkpt>
+      <trkpt lat="40.493006" lon="17.559540"></trkpt>
+      <trkpt lat="40.491385" lon="17.566298"></trkpt>
+      <trkpt lat="40.490375" lon="17.573313"></trkpt>
+      <trkpt lat="40.489993" lon="17.580477"></trkpt>
+      <trkpt lat="40.490244" lon="17.587675"></trkpt>
+      <trkpt lat="40.491125" lon="17.594794"></trkpt>
+      <trkpt lat="40.492622" lon="17.601722"></trkpt>
+      <trkpt lat="40.494710" lon="17.608350"></trkpt>
+      <trkpt lat="40.497358" lon="17.614573"></trkpt>
+      <trkpt lat="40.500523" lon="17.620293"></trkpt>
+      <trkpt lat="40.504155" lon="17.625420"></trkpt>
+      <trkpt lat="40.508198" lon="17.629872"></trkpt>
+      <trkpt lat="40.512587" lon="17.633581"></trkpt>
+      <trkpt lat="40.517253" lon="17.636486"></trkpt>
+      <trkpt lat="40.522123" lon="17.638543"></trkpt>
+      <trkpt lat="40.527119" lon="17.639719"></trkpt>
+      <trkpt lat="40.532164" lon="17.639996"></trkpt>
+    </trkseg>
+  </trk>
+  <rte>
+    <name>Morning Training Route</name>
+    <type>Cycling</type>
+    <rtept lat="40.532164" lon="17.639996"></rtept>
+    <rtept lat="40.537177" lon="17.639368"></rtept>
+    <rtept lat="40.542079" lon="17.637846"></rtept>
+    <rtept lat="40.546793" lon="17.635455"></rtept>
+    <rtept lat="40.551245" lon="17.632231"></rtept>
+    <rtept lat="40.555365" lon="17.628225"></rtept>
+    <rtept lat="40.559087" lon="17.623501"></rtept>
+    <rtept lat="40.562353" lon="17.618134"></rtept>
+    <rtept lat="40.565111" lon="17.612207"></rtept>
+    <rtept lat="40.567319" lon="17.605815"></rtept>
+    <rtept lat="40.568940" lon="17.599057"></rtept>
+    <rtept lat="40.569949" lon="17.592041"></rtept>
+    <rtept lat="40.570331" lon="17.584878"></rtept>
+    <rtept lat="40.570080" lon="17.577680"></rtept>
+    <rtept lat="40.569199" lon="17.570561"></rtept>
+    <rtept lat="40.567703" lon="17.563633"></rtept>
+    <rtept lat="40.565614" lon="17.557005"></rtept>
+    <rtept lat="40.562966" lon="17.550782"></rtept>
+    <rtept lat="40.559801" lon="17.545062"></rtept>
+    <rtept lat="40.556169" lon="17.539935"></rtept>
+    <rtept lat="40.552126" lon="17.535482"></rtept>
+    <rtept lat="40.547737" lon="17.531774"></rtept>
+    <rtept lat="40.543071" lon="17.528869"></rtept>
+    <rtept lat="40.538202" lon="17.526812"></rtept>
+    <rtept lat="40.533205" lon="17.525636"></rtept>
+    <rtept lat="40.528161" lon="17.525359"></rtept>
+    <rtept lat="40.523148" lon="17.525987"></rtept>
+    <rtept lat="40.518245" lon="17.527508"></rtept>
+    <rtept lat="40.513531" lon="17.529900"></rtept>
+    <rtept lat="40.509079" lon="17.533124"></rtept>
+    <rtept lat="40.504959" lon="17.537130"></rtept>
+    <rtept lat="40.501237" lon="17.541853"></rtept>
+    <rtept lat="40.497971" lon="17.547221"></rtept>
+    <rtept lat="40.495213" lon="17.553148"></rtept>
+    <rtept lat="40.493006" lon="17.559540"></rtept>
+    <rtept lat="40.491385" lon="17.566298"></rtept>
+    <rtept lat="40.490375" lon="17.573313"></rtept>
+    <rtept lat="40.489993" lon="17.580477"></rtept>
+    <rtept lat="40.490244" lon="17.587675"></rtept>
+    <rtept lat="40.491125" lon="17.594794"></rtept>
+    <rtept lat="40.492622" lon="17.601722"></rtept>
+    <rtept lat="40.494710" lon="17.608350"></rtept>
+    <rtept lat="40.497358" lon="17.614573"></rtept>
+    <rtept lat="40.500523" lon="17.620293"></rtept>
+    <rtept lat="40.504155" lon="17.625420"></rtept>
+    <rtept lat="40.508198" lon="17.629872"></rtept>
+    <rtept lat="40.512587" lon="17.633581"></rtept>
+    <rtept lat="40.517253" lon="17.636486"></rtept>
+    <rtept lat="40.522123" lon="17.638543"></rtept>
+    <rtept lat="40.527119" lon="17.639719"></rtept>
+    <rtept lat="40.532164" lon="17.639996"></rtept>
+  </rte>
+</gpx>

@@ -26,9 +26,6 @@ app.use(cors({
 }))
 app.use(express.json())
 
-// Initialize database
-initDatabase()
-
 // API Routes
 app.use('/api/routes', routesRouter)
 app.use('/api/weather', weatherRouter)
@@ -57,8 +54,18 @@ app.use((req, res) => {
   })
 })
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`🚴 Bike Manager Backend running on port ${PORT}`)
-  console.log(`   Health check: http://localhost:${PORT}/api/health`)
-})
+// Initialize database and start server
+async function startServer() {
+  try {
+    await initDatabase()
+    app.listen(PORT, () => {
+      console.log(`🚴 Bike Manager Backend running on port ${PORT}`)
+      console.log(`   Health check: http://localhost:${PORT}/api/health`)
+    })
+  } catch (error) {
+    console.error('Failed to start server:', error)
+    process.exit(1)
+  }
+}
+
+startServer()

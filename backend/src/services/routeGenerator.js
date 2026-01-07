@@ -3,9 +3,102 @@ import { getWeatherForecast } from './weatherService.js'
 const OPENROUTESERVICE_API_KEY = process.env.OPENROUTESERVICE_API_KEY
 
 /**
+ * Validate route parameters and check if they are realistic for the area
+ * Returns suggestions if parameters seem unrealistic
+ */
+function validateRouteParameters(startLat, startLng, distance, elevation) {
+  const warnings = []
+  const suggestions = []
+
+  // Puglia region (Francavilla Fontana area) is mostly flat
+  // Maximum realistic elevation is around 400-500m in the hills
+  const isPugliaFlat = startLat >= 39.5 && startLat <= 41.5 && startLng >= 16.5 && startLng <= 18.5
+
+  // Check elevation vs distance ratio
+  // Typical road cycling: 10-20m elevation per km is moderate, 20-30m is hilly, >30m is very hilly
+  const elevationPerKm = distance > 0 ? elevation / distance : 0
+
+  // For flat areas like coastal Puglia, high elevation is unrealistic
+  if (isPugliaFlat && elevation > 500) {
+    warnings.push(`L'area di ${getAreaName(startLat, startLng)} è prevalentemente pianeggiante.`)
+    suggestions.push({
+      type: 'elevation',
+      message: `Ridurre il dislivello a massimo 400-500 m per un percorso più realistico.`,
+      suggestedValue: Math.min(400, Math.round(distance * 8))
+    })
+  }
+
+  // Very high elevation/distance ratio
+  if (elevationPerKm > 25) {
+    warnings.push(`Il rapporto dislivello/distanza richiesto (${elevationPerKm.toFixed(1)} m/km) è molto impegnativo.`)
+    suggestions.push({
+      type: 'elevation',
+      message: `Per ${distance} km, un dislivello di ${Math.round(distance * 15)} m sarebbe più tipico.`,
+      suggestedValue: Math.round(distance * 15)
+    })
+  }
+
+  // Short distance with high elevation
+  if (distance < 30 && elevation > 600) {
+    warnings.push(`È difficile raggiungere ${elevation} m di dislivello in soli ${distance} km.`)
+    suggestions.push({
+      type: 'distance',
+      message: `Aumentare la distanza ad almeno ${Math.ceil(elevation / 15)} km, oppure ridurre il dislivello.`,
+      suggestedValue: Math.ceil(elevation / 15)
+    })
+  }
+
+  // Very long distance with very high elevation
+  if (distance >= 100 && elevation >= 800) {
+    warnings.push(`Un percorso di ${distance} km con ${elevation} m di dislivello è estremamente impegnativo (6+ ore).`)
+    suggestions.push({
+      type: 'general',
+      message: `Considera di suddividere in più uscite o ridurre i parametri.`
+    })
+  }
+
+  return {
+    isRealistic: warnings.length === 0,
+    warnings,
+    suggestions,
+    adjustedParams: suggestions.length > 0 ? {
+      suggestedDistance: suggestions.find(s => s.type === 'distance')?.suggestedValue || distance,
+      suggestedElevation: suggestions.find(s => s.type === 'elevation')?.suggestedValue || elevation
+    } : null
+  }
+}
+
+/**
+ * Get area name for display
+ */
+function getAreaName(lat, lng) {
+  // Simple area detection for Puglia
+  if (lat >= 40.3 && lat <= 40.7 && lng >= 17.3 && lng <= 18.0) {
+    return 'Francavilla Fontana'
+  }
+  if (lat >= 40.5 && lat <= 41.0 && lng >= 16.8 && lng <= 17.5) {
+    return 'Valle d\'Itria'
+  }
+  return 'quest\'area'
+}
+
+/**
  * Generate a cycling route optimized for wind conditions
  */
 export async function generateRoute({ startLat, startLng, distance, elevation, departureDate, options, waypoints, recalculate }) {
+  // Validate parameters first (only for new route generation, not recalculation)
+  let parameterWarning = null
+  if (!recalculate) {
+    const validation = validateRouteParameters(startLat, startLng, distance, elevation)
+    if (!validation.isRealistic) {
+      parameterWarning = {
+        warnings: validation.warnings,
+        suggestions: validation.suggestions,
+        adjustedParams: validation.adjustedParams
+      }
+    }
+  }
+
   // Get wind forecast for the departure time
   let windInfo = null
   let windExplanation = ''
@@ -25,12 +118,22 @@ export async function generateRoute({ startLat, startLng, distance, elevation, d
     windInfo.explanation = windExplanation
   } catch (error) {
     console.log('Could not fetch weather data:', error.message)
-    windExplanation = 'Previsioni meteo non disponibili. Il percorso è stato generato senza ottimizzazione per il vento.'
+    // Check if error is due to date being too far in future
+    if (error.message.includes('14 days')) {
+      windExplanation = 'Previsioni meteo non disponibili per date oltre 14 giorni. Seleziona una data più vicina per ottimizzare il percorso in base al vento.'
+    } else {
+      windExplanation = 'Previsioni meteo non disponibili. Il percorso è stato generato senza ottimizzazione per il vento.'
+    }
     windInfo = {
       speed: 0,
       direction: 0,
       explanation: windExplanation
     }
+  }
+
+  // Add parameter warning to wind info if present
+  if (parameterWarning) {
+    windInfo.parameterWarning = parameterWarning
   }
 
   // Generate route using external API or fallback
