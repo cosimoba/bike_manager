@@ -225,6 +225,8 @@ claude-progress.txt
 playwright-report/
 test-results/
 .playwright-mcp/
+playwright.config.js
+tests/
 
 # Agent
 **/.claude/
