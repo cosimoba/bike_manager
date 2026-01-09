@@ -84,9 +84,10 @@ function SavedRoutesList({ onSaveRoute, onCancelSave }) {
       <button
         onClick={() => setIsExpanded(!isExpanded)}
         className="w-full flex items-center justify-between"
+        aria-label={`Mostra percorsi memorizzati (${savedRoutes.length})`}
       >
         <h3 className="font-semibold text-text-light dark:text-text-dark">
-          Percorsi salvati ({savedRoutes.length})
+          I tuoi percorsi ({savedRoutes.length})
         </h3>
         <span className="text-gray-500 dark:text-gray-400">
           {isExpanded ? '▼' : '▶'}

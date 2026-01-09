@@ -10,11 +10,17 @@ import geocodeRouter from './routes/geocode.js'
 import preferencesRouter from './routes/preferences.js'
 import { initDatabase } from './utils/database.js'
 
-// Load environment variables
-dotenv.config()
-
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+
+// Load environment variables from parent directory
+dotenv.config({ path: path.join(__dirname, '../../.env') })
+
+// Verify API keys are loaded
+console.log('🔑 API Keys Status:')
+console.log('   OpenRouteService:', process.env.OPENROUTESERVICE_API_KEY ? '✓ Loaded' : '✗ Missing')
+console.log('   OpenWeatherMap:', process.env.OPENWEATHERMAP_API_KEY ? '✓ Loaded' : '✗ Missing')
+console.log('   Strava:', process.env.STRAVA_CLIENT_ID ? '✓ Loaded' : '✗ Missing')
 
 const app = express()
 const PORT = process.env.PORT || 3001

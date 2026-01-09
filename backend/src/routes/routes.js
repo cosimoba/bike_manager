@@ -2,14 +2,41 @@ import { Router } from 'express'
 import { getDatabase, saveDatabase } from '../utils/database.js'
 import { generateRoute } from '../services/routeGenerator.js'
 import { generateGPX } from '../services/gpxExporter.js'
+import { findExistingRoutes } from '../services/existingRoutesService.js'
 
 // Router for route-related endpoints
 const router = Router()
+
+// Search for existing cycling routes in area
+router.post('/search', async (req, res, next) => {
+  try {
+    const { startLat, startLng, distance } = req.body
+
+    console.log(`\n🔍 Searching existing routes: ${distance}km near (${startLat}, ${startLng})`)
+
+    if (!startLat || !startLng) {
+      return res.status(400).json({
+        error: true,
+        message: 'Coordinate di partenza richieste'
+      })
+    }
+
+    const routes = await findExistingRoutes(startLat, startLng, distance || 40)
+
+    console.log(`✓ Found ${routes.length} existing routes\n`)
+    res.json({ routes })
+  } catch (error) {
+    console.error('✗ Route search failed:', error.message)
+    next(error)
+  }
+})
 
 // Generate a new route
 router.post('/generate', async (req, res, next) => {
   try {
     const { startLat, startLng, distance, elevation, departureDate, options } = req.body
+
+    console.log(`\n🚴 Route generation request: ${distance}km, ${elevation}m elevation`)
 
     if (!startLat || !startLng) {
       return res.status(400).json({
@@ -27,8 +54,10 @@ router.post('/generate', async (req, res, next) => {
       options: options || {}
     })
 
+    console.log(`✓ Route generated successfully with ${route.route.coordinates.length} points\n`)
     res.json(route)
   } catch (error) {
+    console.error('✗ Route generation failed:', error.message)
     next(error)
   }
 })

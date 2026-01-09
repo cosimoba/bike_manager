@@ -1,7 +1,5 @@
 import { getWeatherForecast } from './weatherService.js'
 
-const OPENROUTESERVICE_API_KEY = process.env.OPENROUTESERVICE_API_KEY
-
 /**
  * Validate route parameters and check if they are realistic for the area
  * Returns suggestions if parameters seem unrealistic
@@ -140,10 +138,24 @@ export async function generateRoute({ startLat, startLng, distance, elevation, d
   let routeData
   if (recalculate && waypoints && waypoints.length > 0) {
     // Recalculate route through user-defined waypoints
-    routeData = generateRouteWithWaypoints(startLat, startLng, waypoints, windInfo)
-  } else if (OPENROUTESERVICE_API_KEY) {
-    routeData = await generateRouteWithORS(startLat, startLng, distance, elevation, windInfo, options)
+    console.log('📍 Using waypoint recalculation with ORS API')
+    routeData = await generateRouteWithWaypoints(startLat, startLng, waypoints, windInfo, options)
+  } else if (process.env.OPENROUTESERVICE_API_KEY) {
+    // Check ORS round-trip limit (max 100km)
+    if (distance > 100) {
+      console.warn(`⚠️  Distance ${distance}km exceeds ORS round-trip limit (100km)`)
+      console.log('   → Falling back to demo route')
+      routeData = generateDemoRoute(startLat, startLng, distance, elevation, windInfo)
+      // Add warning to wind info
+      if (windInfo) {
+        windInfo.explanation = `Nota: Il percorso superiore a 100 km usa un tracciato dimostrativo. Per percorsi reali, limita la distanza a 100 km. ${windInfo.explanation || ''}`
+      }
+    } else {
+      console.log('🗺️  Using OpenRouteService Round-Trip API for real road routes')
+      routeData = await generateRouteWithORS(startLat, startLng, distance, elevation, windInfo, options)
+    }
   } else {
+    console.log('⚠️  No API key - using demo geometric route')
     // Generate a demo route for testing without API key
     routeData = generateDemoRoute(startLat, startLng, distance, elevation, windInfo)
   }
@@ -172,22 +184,93 @@ export async function generateRoute({ startLat, startLng, distance, elevation, d
  * Generate route using OpenRouteService API
  */
 async function generateRouteWithORS(startLat, startLng, distance, elevation, windInfo, options) {
-  // Calculate waypoints to create a loop
+  // Use ORS native round-trip API for circular routes
   const windDirection = windInfo?.direction || 0
-  const optimalOutboundDirection = (windDirection + 180) % 360 // Go against wind first
 
-  // Generate waypoints for a loop
-  const waypoints = generateLoopWaypoints(startLat, startLng, distance, optimalOutboundDirection)
+  // Calculate seed from wind direction for route variation
+  // Note: For circular routes, it's impossible to have tailwind the entire time.
+  // Optimal strategy: start AGAINST wind (first half), return WITH wind (second half).
+  // The seed influences the general direction of the loop.
+  const seed = windDirection ? Math.floor(windDirection * 2.78) : Math.floor(Math.random() * 1000)
 
   try {
-    const response = await fetch('https://api.openrouteservice.org/v2/directions/cycling-road', {
+    console.log(`   → Calling ORS Round-Trip GeoJSON API for ${distance}km circular route (seed: ${seed})`)
+    const response = await fetch('https://api.openrouteservice.org/v2/directions/cycling-road/geojson', {
       method: 'POST',
       headers: {
-        'Authorization': OPENROUTESERVICE_API_KEY,
+        'Authorization': process.env.OPENROUTESERVICE_API_KEY,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        coordinates: waypoints,
+        coordinates: [[startLng, startLat]],  // Only start point for round-trip
+        elevation: true,
+        instructions: false,
+        preference: options.preferScenic ? 'recommended' : 'fastest',
+        options: {
+          round_trip: {
+            length: distance * 1000,  // Convert km to meters
+            points: 5,  // Moderate circularity (5-10 range)
+            seed: seed  // Use wind direction for route variation
+          },
+          avoid_features: getAvoidFeatures(options)
+        }
+      })
+    })
+
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.error('   ✗ ORS API responded with error:', response.status, errorText)
+      throw new Error(`OpenRouteService API error: ${response.status}`)
+    }
+
+    const data = await response.json()
+    const feature = data.features[0]
+    const summary = feature.properties.summary
+    const actualDistance = (summary.distance / 1000).toFixed(1)
+
+    // GeoJSON returns coordinates as [lng, lat, elevation] - convert to {lat, lng}
+    const coordinates = feature.geometry.coordinates.map(coord => ({
+      lat: coord[1],  // latitude is second
+      lng: coord[0]   // longitude is first
+    }))
+
+    console.log(`   ✓ ORS Round-Trip GeoJSON success - ${actualDistance}km route with ${coordinates.length} points`)
+
+    return {
+      coordinates: coordinates,
+      distance: summary.distance / 1000, // Convert to km
+      elevation: summary.ascent || elevation,
+      elevationProfile: []  // TODO: Extract from GeoJSON elevation data
+    }
+  } catch (error) {
+    console.error('   ✗ ORS API error:', error.message)
+    console.log('   → Falling back to demo geometric route')
+    // Fallback to demo route
+    return generateDemoRoute(startLat, startLng, distance, elevation, windInfo)
+  }
+}
+
+/**
+ * Generate route through user-defined waypoints using ORS API
+ */
+async function generateRouteWithWaypoints(startLat, startLng, waypoints, windInfo, options = {}) {
+  // Build coordinate array: start -> waypoints -> start (loop)
+  const coords = [
+    [startLng, startLat],
+    ...waypoints.map(wp => [wp.lng, wp.lat]),
+    [startLng, startLat]  // Return to start
+  ]
+
+  try {
+    console.log(`   → Calling ORS API with ${coords.length} user-defined waypoints`)
+    const response = await fetch('https://api.openrouteservice.org/v2/directions/cycling-road/geojson', {
+      method: 'POST',
+      headers: {
+        'Authorization': process.env.OPENROUTESERVICE_API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        coordinates: coords,
         elevation: true,
         instructions: false,
         preference: options.preferScenic ? 'recommended' : 'fastest',
@@ -198,52 +281,54 @@ async function generateRouteWithORS(startLat, startLng, distance, elevation, win
     })
 
     if (!response.ok) {
-      throw new Error('OpenRouteService API error')
+      throw new Error(`ORS API error: ${response.status}`)
     }
 
     const data = await response.json()
-    const route = data.routes[0]
+    const feature = data.features[0]
+    const summary = feature.properties.summary
+
+    // GeoJSON returns coordinates as [lng, lat, elevation]
+    const coordinates = feature.geometry.coordinates.map(coord => ({
+      lat: coord[1],
+      lng: coord[0]
+    }))
+
+    console.log(`   ✓ ORS waypoint routing success - ${(summary.distance / 1000).toFixed(1)}km with ${coordinates.length} points`)
 
     return {
-      coordinates: decodePolyline(route.geometry),
-      distance: route.summary.distance / 1000, // Convert to km
-      elevation: route.summary.ascent,
-      elevationProfile: extractElevationProfile(route)
+      coordinates: coordinates,
+      distance: summary.distance / 1000,
+      elevation: summary.ascent || 100,
+      elevationProfile: []
     }
   } catch (error) {
-    console.error('ORS API error:', error)
-    // Fallback to demo route
-    return generateDemoRoute(startLat, startLng, distance, elevation, windInfo)
+    console.error('   ✗ ORS waypoint routing error:', error.message)
+    console.log('   → Falling back to linear interpolation')
+
+    // Fallback: linear interpolation (old method)
+    return generateRouteWithLinearInterpolation(startLat, startLng, waypoints)
   }
 }
 
 /**
- * Generate route through user-defined waypoints
+ * Fallback: Generate route through linear interpolation (no API)
  */
-function generateRouteWithWaypoints(startLat, startLng, waypoints, windInfo) {
+function generateRouteWithLinearInterpolation(startLat, startLng, waypoints) {
   const coordinates = []
-  const elevationProfile = []
-
-  // Add start point
-  coordinates.push({ lat: startLat, lng: startLng })
-
-  // For each pair of points, interpolate
   const allPoints = [
     { lat: startLat, lng: startLng },
     ...waypoints,
-    { lat: startLat, lng: startLng } // Return to start
+    { lat: startLat, lng: startLng }
   ]
 
   let totalDistance = 0
   for (let i = 0; i < allPoints.length - 1; i++) {
     const from = allPoints[i]
     const to = allPoints[i + 1]
-
-    // Calculate distance between points
     const segmentDistance = haversineDistance(from.lat, from.lng, to.lat, to.lng)
     totalDistance += segmentDistance
 
-    // Interpolate points along the segment
     const numIntermediatePoints = Math.max(5, Math.floor(segmentDistance / 2))
     for (let j = 1; j <= numIntermediatePoints; j++) {
       const t = j / numIntermediatePoints
@@ -254,30 +339,11 @@ function generateRouteWithWaypoints(startLat, startLng, waypoints, windInfo) {
     }
   }
 
-  // Ensure route is closed
-  coordinates[coordinates.length - 1] = { lat: startLat, lng: startLng }
-
-  // Generate elevation profile
-  const totalPoints = coordinates.length
-  const maxElevation = 100 + Math.random() * 50
-  for (let i = 0; i < totalPoints; i++) {
-    const progress = i / totalPoints
-    const distanceAtPoint = progress * totalDistance
-    const elevationAtPoint = maxElevation * Math.sin(progress * Math.PI) * 0.5 + Math.random() * 15
-
-    elevationProfile.push({
-      distance: distanceAtPoint,
-      elevation: Math.max(0, elevationAtPoint)
-    })
-  }
-
-  const elevation = Math.round(maxElevation * 0.7)
-
   return {
     coordinates,
-    distance: Math.round(totalDistance * 10) / 10,
-    elevation,
-    elevationProfile
+    distance: totalDistance,
+    elevation: 100,
+    elevationProfile: []
   }
 }
 

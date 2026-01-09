@@ -45,9 +45,18 @@ function AddressInput() {
 
   const handleSelectSuggestion = (suggestion) => {
     setStartAddress(suggestion.display_name)
-    setStartCoordinates({ lat: suggestion.lat, lng: suggestion.lon })
+    setStartCoordinates({ lat: parseFloat(suggestion.lat), lng: parseFloat(suggestion.lon) })
     setShowSuggestions(false)
   }
+
+  // Auto-select first suggestion if we have geocode results
+  useEffect(() => {
+    if (suggestions.length > 0 && startAddress.length >= 3) {
+      // Automatically use the first suggestion's coordinates
+      const firstSuggestion = suggestions[0]
+      setStartCoordinates({ lat: parseFloat(firstSuggestion.lat), lng: parseFloat(firstSuggestion.lon) })
+    }
+  }, [suggestions, startAddress, setStartCoordinates])
 
   const handleBlur = () => {
     // Delay to allow click on suggestion

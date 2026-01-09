@@ -18,6 +18,58 @@ let DefaultIcon = L.icon({
 })
 L.Marker.prototype.options.icon = DefaultIcon
 
+// Direction Arrows Component
+function DirectionArrows({ coordinates, color }) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (!coordinates || coordinates.length < 2) return
+
+    // Calculate arrow positions (every ~10% of the route)
+    const arrowIndices = []
+    // Ensure step is at least 1 to avoid infinite loop
+    // Only show arrows if we have enough points (at least 10)
+    const step = Math.max(1, Math.floor(coordinates.length / 10))
+    if (coordinates.length >= 10) {
+      for (let i = step; i < coordinates.length - step; i += step) {
+        arrowIndices.push(i)
+      }
+    }
+
+    // Create arrow markers
+    const arrows = arrowIndices.map(i => {
+      const curr = coordinates[i]
+      const next = coordinates[Math.min(i + 20, coordinates.length - 1)]
+
+      // Calculate bearing for arrow rotation
+      const bearing = Math.atan2(
+        next.lng - curr.lng,
+        next.lat - curr.lat
+      ) * (180 / Math.PI)
+
+      // Create arrow icon
+      const arrowIcon = L.divIcon({
+        html: `<div style="transform: rotate(${bearing}deg); color: ${color}; font-size: 20px;">▲</div>`,
+        className: 'direction-arrow',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      })
+
+      return L.marker([curr.lat, curr.lng], {
+        icon: arrowIcon,
+        interactive: false
+      }).addTo(map)
+    })
+
+    // Cleanup
+    return () => {
+      arrows.forEach(arrow => map.removeLayer(arrow))
+    }
+  }, [coordinates, color, map])
+
+  return null
+}
+
 // Create a custom waypoint icon (smaller, different color)
 const WaypointIcon = L.divIcon({
   className: 'waypoint-marker',
@@ -35,6 +87,23 @@ function MapUpdater({ center }) {
       map.setView(center, 13)
     }
   }, [center, map])
+
+  return null
+}
+
+// Component to auto-fit map to preview route bounds
+function PreviewRouteFitter({ previewRoute }) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (previewRoute?.coordinates && previewRoute.coordinates.length > 0) {
+      console.log('🎯 Fitting map to preview route bounds')
+      const bounds = L.latLngBounds(
+        previewRoute.coordinates.map(c => [c.lat, c.lng])
+      )
+      map.fitBounds(bounds, { padding: [50, 50] })
+    }
+  }, [previewRoute, map])
 
   return null
 }
@@ -71,6 +140,7 @@ function MapPanel() {
   const {
     startCoordinates,
     currentRoute,
+    previewRoute,
     mapType,
     setMapType,
     showElevationProfile,
@@ -91,6 +161,7 @@ function MapPanel() {
   }
 
   const routeColor = theme === 'dark' ? '#fbbf24' : '#f59e0b'
+  const previewColor = theme === 'dark' ? '#60a5fa' : '#3b82f6' // Blue for preview
 
   return (
     <div className="relative h-full w-full">
@@ -101,6 +172,7 @@ function MapPanel() {
         zoomControl={true}
       >
         <MapUpdater center={startCoordinates ? [startCoordinates.lat, startCoordinates.lng] : null} />
+        <PreviewRouteFitter previewRoute={previewRoute} />
 
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -112,25 +184,46 @@ function MapPanel() {
           <Marker position={[startCoordinates.lat, startCoordinates.lng]} />
         )}
 
-        {/* Route polyline */}
+        {/* Preview route polyline (from found routes selection) */}
+        {previewRoute?.coordinates && (() => {
+          console.log('🗺️ MapPanel rendering preview route:', previewRoute.coordinates.length, 'points')
+          return (
+            <>
+              <Polyline
+                positions={previewRoute.coordinates.map(c => [c.lat, c.lng])}
+                color={previewColor}
+                weight={4}
+                opacity={0.6}
+                dashArray="10, 5" // Dashed line to distinguish preview
+              />
+              <DirectionArrows coordinates={previewRoute.coordinates} color={previewColor} />
+            </>
+          )
+        })()}
+
+        {/* Current route polyline with direction arrows */}
         {currentRoute?.coordinates && (
-          <Polyline
-            positions={currentRoute.coordinates.map(c => [c.lat, c.lng])}
-            color={routeColor}
-            weight={4}
-            opacity={0.8}
-          />
+          <>
+            <Polyline
+              positions={currentRoute.coordinates.map(c => [c.lat, c.lng])}
+              color={routeColor}
+              weight={4}
+              opacity={0.8}
+            />
+            <DirectionArrows coordinates={currentRoute.coordinates} color={routeColor} />
+          </>
         )}
 
-        {/* Draggable waypoints */}
-        {waypoints && waypoints.map((wp, index) => (
+        {/* Draggable waypoints - DISABLED for round-trip routes */}
+        {/* Round-trip routes are optimized loops, manual waypoint editing creates non-optimal paths */}
+        {/* {waypoints && waypoints.map((wp, index) => (
           <DraggableWaypoint
             key={`waypoint-${index}`}
             position={wp}
             index={index}
             onDragEnd={updateWaypoint}
           />
-        ))}
+        ))} */}
       </MapContainer>
 
       {/* Map Type Toggle */}

@@ -6,6 +6,7 @@ import Slider from './Slider'
 import RouteOptions from './RouteOptions'
 import SavedRoutesList from './SavedRoutesList'
 import ThemeToggle from './ThemeToggle'
+import RouteSelector from './RouteSelector'
 
 // Generate GPX XML from route data
 function generateGPXContent(route) {
@@ -83,7 +84,9 @@ function InputPanel() {
     isGenerating,
     routeError,
     currentRoute,
-    windInfo
+    windInfo,
+    foundRoutes,
+    showRouteSelector
   } = useStore()
 
   const [isSavingRoute, setIsSavingRoute] = useState(false)
@@ -91,14 +94,10 @@ function InputPanel() {
   return (
     <div className="h-full bg-white dark:bg-gray-900 p-4 md:p-6 flex flex-col gap-4 overflow-y-auto">
       {/* Header - hidden on mobile since we have the collapse toggle */}
-      <div className="hidden md:flex items-center justify-between mb-2">
+      <div className="flex items-center justify-between mb-2">
         <h1 className="text-2xl font-bold text-primary-light dark:text-primary-dark">
           🚴 Bike Manager
         </h1>
-        <ThemeToggle />
-      </div>
-      {/* Theme toggle for mobile - placed at top */}
-      <div className="flex md:hidden justify-end mb-2">
         <ThemeToggle />
       </div>
 
@@ -167,6 +166,9 @@ function InputPanel() {
         )}
       </button>
 
+      {/* Route Selector - Shows found routes from external sources */}
+      <RouteSelector />
+
       {/* Error Message */}
       {routeError && (
         <div className="bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-700 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg">
@@ -203,9 +205,19 @@ function InputPanel() {
       {/* Current Route Info */}
       {currentRoute && !isSavingRoute && (
         <div className="card">
-          <h3 className="font-semibold text-text-light dark:text-text-dark mb-2">
-            Percorso generato
-          </h3>
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-semibold text-text-light dark:text-text-dark">
+              Percorso generato
+            </h3>
+            {foundRoutes && foundRoutes.length > 0 && (
+              <button
+                onClick={showRouteSelector}
+                className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                🔙 Altri risultati
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-3 gap-4 text-center">
             <div>
               <div className="text-2xl font-bold text-primary-light dark:text-primary-dark">
@@ -230,12 +242,14 @@ function InputPanel() {
             <button
               onClick={() => setIsSavingRoute(true)}
               className="flex-1 btn btn-secondary"
+              aria-label="Salva percorso"
             >
               Salva
             </button>
             <button
               onClick={() => downloadGPX(currentRoute)}
               className="flex-1 btn btn-secondary"
+              aria-label="Esporta GPX"
             >
               Esporta GPX
             </button>

@@ -31,6 +31,7 @@ Bike Manager permette di creare percorsi ad anello ottimizzati per ciclisti su s
 - OpenRouteService (routing stradale)
 - OpenWeatherMap / Open-Meteo (previsioni meteo)
 - Nominatim/OpenStreetMap (geocoding)
+- Overpass API (percorsi ciclistici OpenStreetMap)
 
 ## Installazione
 
@@ -77,6 +78,12 @@ L'applicazione sarà disponibile su:
 5. Seleziona le opzioni aggiuntive se necessario
 6. Clicca "Genera Percorso"
 
+**Approccio Ibrido di Generazione**:
+- **Step 1**: L'app cerca percorsi ciclistici esistenti su OpenStreetMap nell'area specificata
+- **Step 2**: Se trova un percorso con distanza simile (±30%), lo utilizza automaticamente
+- **Step 3**: Se non trova percorsi compatibili, genera un nuovo percorso con l'algoritmo ORS Round-Trip
+- **Vantaggi**: I percorsi esistenti sono validati da ciclisti reali e seguono tracciati di qualità
+
 ### Gestione Percorsi
 
 - **Salva**: Salva i tuoi percorsi preferiti con un nome personalizzato
@@ -112,7 +119,9 @@ bike_manager/
 ## API Endpoints
 
 ### Percorsi
-- `POST /api/routes/generate` - Genera nuovo percorso
+- `POST /api/routes/search` - Cerca percorsi ciclistici esistenti da OpenStreetMap
+- `POST /api/routes/generate` - Genera nuovo percorso con algoritmo
+- `POST /api/routes/recalculate` - Ricalcola percorso con waypoint utente
 - `GET /api/routes/saved` - Lista percorsi salvati
 - `POST /api/routes/save` - Salva percorso
 - `GET /api/routes/:id` - Dettaglio percorso

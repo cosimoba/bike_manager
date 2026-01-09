@@ -220,3 +220,11 @@ features.db
 # Claude agent files
 .agent.lock
 claude-progress.txt
+
+# Playwright
+playwright-report/
+test-results/
+.playwright-mcp/
+
+# Agent
+**/.claude/

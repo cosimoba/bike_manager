@@ -1,6 +1,17 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+// Helper function to estimate ride time
+function estimateTime(distance, elevation) {
+  const avgSpeed = 25 - (elevation / 100) // Reduce speed by 1 km/h per 100m elevation
+  const hours = distance / Math.max(avgSpeed, 15)
+  const h = Math.floor(hours)
+  const m = Math.round((hours - h) * 60)
+  if (h === 0) return `${m} min`
+  if (m === 0) return `${h}h`
+  return `${h}h ${m}min`
+}
+
 export const useStore = create(
   persist(
     (set, get) => ({
@@ -27,6 +38,11 @@ export const useStore = create(
       isGenerating: false,
       routeError: null,
       waypoints: [], // Array of draggable waypoints { lat, lng }
+
+      // Found routes from external services (OSM, Strava, etc)
+      foundRoutes: [], // Array of routes found from external sources
+      previewRoute: null, // Route being previewed on map (hover/click)
+      showingRouteSelector: false, // Whether route selector UI is visible
 
       // Saved routes
       savedRoutes: [],
@@ -58,7 +74,46 @@ export const useStore = create(
       setCurrentRoute: (route) => set({ currentRoute: route }),
       setIsGenerating: (value) => set({ isGenerating: value }),
       setRouteError: (error) => set({ routeError: error }),
-      clearRoute: () => set({ currentRoute: null, routeError: null, windInfo: null, waypoints: [] }),
+      clearRoute: () => set({
+        currentRoute: null,
+        routeError: null,
+        windInfo: null,
+        waypoints: [],
+        foundRoutes: [],
+        previewRoute: null,
+        showingRouteSelector: false
+      }),
+
+      // Actions - Found Routes
+      setFoundRoutes: (routes) => set({ foundRoutes: routes, showingRouteSelector: routes.length > 0 }),
+      previewFoundRoute: (route) => {
+        console.log('🗺️ Setting preview route:', route?.name, 'has coordinates:', !!route?.coordinates, 'count:', route?.coordinates?.length)
+        set({ previewRoute: route })
+      },
+      selectFoundRoute: (route) => {
+        const state = get()
+        set({
+          currentRoute: {
+            id: Date.now(),
+            coordinates: route.coordinates,
+            distance: route.distance,
+            elevation: route.elevation || state.elevation,
+            estimatedTime: estimateTime(route.distance, route.elevation || state.elevation)
+          },
+          windInfo: {
+            speed: 0,
+            direction: 0,
+            explanation: `Percorso esistente: ${route.name} (da ${route.source === 'osm' ? 'OpenStreetMap' : 'Strava'})`
+          },
+          waypoints: [],
+          previewRoute: null,
+          foundRoutes: [],
+          showingRouteSelector: false,
+          isGenerating: false
+        })
+      },
+      showRouteSelector: () => set({ showingRouteSelector: true, currentRoute: null, isGenerating: false }),
+      clearFoundRoutes: () => set({ foundRoutes: [], previewRoute: null, showingRouteSelector: false }),
 
       // Actions - Waypoints
       setWaypoints: (waypoints) => set({ waypoints }),
@@ -204,6 +259,66 @@ export const useStore = create(
         set({ isGenerating: true, routeError: null })
 
         try {
+          // STEP 1: Try to find existing routes first
+          console.log('🔍 Searching for existing cycling routes...')
+          const searchResponse = await fetch('/api/routes/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              startLat: state.startCoordinates.lat,
+              startLng: state.startCoordinates.lng,
+              distance: state.distance
+            })
+          })
+
+          if (searchResponse.ok) {
+            const searchData = await searchResponse.json()
+            const foundRoutes = searchData.routes || []
+
+            if (foundRoutes.length > 0) {
+              // Show all found routes to user for selection
+              console.log(`✓ Found ${foundRoutes.length} existing routes, showing selection UI`)
+
+              // Add estimated time to each route
+              const routesWithTime = foundRoutes.map(route => ({
+                ...route,
+                estimatedTime: estimateTime(route.distance, route.elevation || state.elevation)
+              }))
+
+              set({
+                foundRoutes: routesWithTime,
+                showingRouteSelector: true,
+                isGenerating: false
+              })
+              return // Stop here, let user select
+            }
+          }
+
+          // STEP 2: If no existing routes found, generate new one automatically
+          console.log('ℹ No existing routes found, generating new route with algorithm...')
+          get().generateNewRoute()
+        } catch (error) {
+          set({
+            routeError: error.message || 'Errore nella generazione del percorso',
+            isGenerating: false
+          })
+        }
+      },
+
+      // Generate new route with algorithm (bypass search)
+      generateNewRoute: async () => {
+        const state = get()
+
+        if (!state.startCoordinates) {
+          set({ routeError: 'Per favore, inserisci un indirizzo di partenza valido' })
+          return
+        }
+
+        // Clear found routes if any
+        set({ isGenerating: true, routeError: null, showingRouteSelector: false })
+
+        try {
+          console.log('🗺️ Generating new route with algorithm...')
           const response = await fetch('/api/routes/generate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
